@@ -954,7 +954,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   /* ---------- solo controller: the whole game runs in this browser ---------- */
   function SoloController() {
     const self = { mode: 'solo', level: fetchKey('hp.level') || 'normal', tutorial: fetchKey('hp.tutorial') === true };
-    let tipOn = false, quiz = null, counting = false;
+    let tipOn = false, quiz = null, counting = false, quizTimer = null;
     let g = null, timer = null;
     const names = COMPUTER_NAMES.slice();
     const isHuman = (p) => p === ME;
@@ -1140,10 +1140,15 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       const ok = quiz.kind === 'void' ? val.slice().sort().join() === quiz.answer.slice().sort().join() : val === quiz.answer;
       m.asked++; if (ok) m.right++;
       quiz = Object.assign({}, quiz, { result: { ok, given: val } });
+      autoContinue(ok ? 1500 : 3000);
       publish();
     };
-    self.skip = function () { if (!quiz || quiz.result) return; memFor().asked++; quiz = Object.assign({}, quiz, { result: { ok: false, skipped: true } }); publish(); };
-    self.quizDone = function () { quiz = null; publish(); };
+    self.skip = function () { if (!quiz || quiz.result) return; memFor().asked++; quiz = Object.assign({}, quiz, { result: { ok: false, skipped: true } }); autoContinue(3000); publish(); };
+    // after an answer, move on by itself; a miss shows the count-down, so it stays up a little longer
+    function autoContinue(ms) { clearTimeout(quizTimer); quiz.auto = true; quizTimer = setTimeout(() => self.quizDone(), ms); }
+    // tapping the answer holds it open until Continue
+    self.holdQuiz = function () { if (!quiz || !quiz.result || !quiz.auto) return; clearTimeout(quizTimer); quiz = Object.assign({}, quiz, { auto: false }); publish(); };
+    self.quizDone = function () { clearTimeout(quizTimer); if (!quiz) return; quiz = null; publish(); };
     function schedule() {
       clearTimeout(timer);
       if (quiz || counting) return; // paused for a keep-count question or the Count screen
@@ -1396,6 +1401,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   }
 
   function renderStatus(v) {
+    $('msg').onclick = null;
     const d = v.d, bar = $('actions');
     bar.innerHTML = '';
     let msg = '';
@@ -1496,6 +1502,11 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     msg.innerHTML = `<span class="qlbl ${r.ok ? 'ok' : 'miss'}">${r.ok ? 'Right' : 'Count'}</span> ${head}` +
       (r.ok ? '' : `<ul class="trail">${q.trail.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`);
     button('Continue', 'primary', () => UI.ctrl.quizDone());
+    if (q.auto) {
+      const note = document.createElement('span'); note.className = 'toolnote'; note.textContent = r.ok ? '' : 'Tap the count to keep it open.';
+      $('actions').appendChild(note);
+      msg.onclick = () => UI.ctrl.holdQuiz && UI.ctrl.holdQuiz();
+    } else msg.onclick = null;
   }
 
   function renderHand(v) {
