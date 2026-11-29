@@ -41,7 +41,8 @@ who has shown out of a suit. Two parts, both in the solo controller:
   trump-in or a trump lead, or when it's your lead (if you won the trick, the question waits for
   your lead). At most one per trick; how often is the `memory` setting. A miss shows the
   count-down (start, minus your hand, minus each trick), because counting down is the habit
-  being taught. "Still out" means not yet seen by you (`HP.unseen`). The engine records who
+  being taught. After an answer the game moves on by itself (1.5 s if right, 3 s after a miss
+  or skip); tapping the answer holds it open until Continue. "Still out" means not yet seen by you (`HP.unseen`). The engine records who
   played each card (`playSeat`, `playTrick`) and when each player showed out (`voidAt`).
 - **Count** (button under the table, next to Tip) opens a screen with what's still out and the
   count-down that got there. The game pauses while it's open. Count checks are counted, so Ken can
