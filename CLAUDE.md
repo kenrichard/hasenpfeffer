@@ -47,7 +47,25 @@ the game rules, so changing it never restarts the game. All of it is in the solo
   bigger winner than needed (nobody can tell until you later play a lower card), discards
   (nobody sees). It's an estimate using the Normal computer's play, not a solved game: say so.
 - **Bid practice** (`bidGuess`). On a bid, Tip asks for Ken's bid first, then shows the tip with
-  `HP.bidBreakdown` (what trumps, bars, side aces, the kitty and partner are each worth).
+  `HP.bidBreakdown`: each suit's average team tricks, the chance of making each bid, and what the
+  cards are worth (fitted values).
+
+## How the computer bids
+
+Numbered bids and trump calls come from playing the hand out (`bidSim`): 60 random deals of the
+cards the bidder can't see, each played out with every suit as trump by four Normal computers,
+seeded from the game so the same hand always gets the same answer (cached in `g.simCache`;
+about 0.1 s). The bid is the highest number the team makes at least `d.ai.make` of the time:
+0.7 for the J4 deck, from `tools/tune_make.cjs` (one team at each level against 0.75, 200 games
+each: 0.65 to 0.7 scored best; 0.8 and up lost clearly). Other decks use 0.75, untuned. Hoss
+and double hoss still use the old hand estimator (`estTricks`) and thresholds.
+
+Why: the old estimator valued a left bar almost like a right bar and chose diamonds (3 left bars,
+8 trumps) over hearts (3 right bars, 5 trumps) for a hand Ken asked about; played out, hearts
+was better. `tools/fit.cjs` fits card values to 40,000 played hands; for J4 a right bar is worth
+about 0.99 tricks, a left bar 0.59, trump A/K/Q about 0.4 each, a side ace 0.24, and partner plus
+kitty about 6.3. Those values (`DECKS.J4.worth`) only explain the bid in the breakdown; the
+decision is the play-out.
 - **Tip** (under the table): the hint for the current choice, cleared when you act.
 - **Count** (under the table): what's still out with the count-down that got there; pauses the
   game. Count checks are counted.
@@ -80,8 +98,9 @@ that. Solo only: online games run on the server.
 
 ## Testing
 
-`node tools/sim.cjs` plays full computer games on every deck and checks they finish. Run it
-after any engine or bidding change. `.vercelignore` keeps `tools/` and this file off the site.
+`node tools/sim.cjs [games]` plays full computer games on every deck and checks they finish
+(about 1.5 minutes at the default 12 games per deck). Run it after any engine or bidding change.
+`tools/engine.cjs` loads the engine from `index.html` for these scripts. `.vercelignore` keeps `tools/` and this file off the site.
 
 ## Deploy
 
