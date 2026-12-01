@@ -29,47 +29,59 @@ change bidding or the deck, rerun a simulation that plays full games and check t
 The family calls the bowers **bars** (right bar, left bar). Use "bar" in everything the player
 sees; the code keeps the `bowers` setting name.
 
-## Tip and keeping count
+## Learning features
 
-Ken wants the game to train him to keep track of the right bars, the left bars, trumps played and
-who has shown out of a suit. Two parts, both in the solo controller:
+Ken uses the game to get better. Everything about how the game helps him lives in the **Learn**
+screen (header button), saved as `hp.learn` (`LEARN`, defaults in `LEARN_DEFAULTS`), separate from
+the game rules, so changing it never restarts the game. All of it is in the solo controller.
 
-- **Tip** (header button) is a one-off "help me with this decision", not a mode: it shows the
-  hint for the current choice and clears when you act. Tips used are counted.
-- **Keep-count questions** pause the game and ask how many right bars / left bars / trumps are
-  still out, or who has shown out of a suit. They come right after a trick with a bar, a
-  trump-in or a trump lead, or when it's your lead (if you won the trick, the question waits for
-  your lead). At most one per trick; how often is the `memory` setting. A miss shows the
-  count-down (start, minus your hand, minus each trick), because counting down is the habit
-  being taught. After an answer the game moves on by itself (1.5 s if right, 3 s after a miss
-  or skip); tapping the answer holds it open until Continue. "Still out" means not yet seen by you (`HP.unseen`). The engine records who
-  played each card (`playSeat`, `playTrick`) and when each player showed out (`voidAt`).
-- **Count** (button under the table, next to Tip) opens a screen with what's still out and the
-  count-down that got there. The game pauses while it's open. Count checks are counted, so Ken can
-  watch himself need it less.
-- **Tutorial** (toggle next to Tip and Count, saved as `hp.tutorial`, not a game setting, so it
-  doesn't restart the game) shows the tip for every choice and calls out the count as a pair,
-  rights then lefts ("Bars: 3-4, say three-four"), when trump is called and whenever a bar falls.
-  The trick waits for a tap while a call-out shows. In tutorial mode the call-out replaces the
-  after-trick question; lead questions still come. The player's own bars are "already counted".
-- **Help** (was Rules) opens with the counting tricks, then the rules. Bars don't get buried in
-  the kitty (nobody discards one); bars go unplayed only in a hoss sit-out hand or a set-aside
-  kitty.
-- **Practice counting** (`focus` setting) limits questions and the Count screen to one thing at a
-  time: right bars only, right and left bars (default), bars and trumps, or everything including
-  who's out of a suit. Ken asked to start with the bars.
-- The results screen shows "Keeping count: N of M questions right, C count checks, K tips" and the
-  last-10-hands rate (`hp.memstats` in localStorage).
+- **Coach** (`coach`: strict / big / off). Right after each of Ken's choices it says if it wasn't
+  the best: what was better, why, what it cost, and whether partner or the others would notice
+  (`coachNotice`). Card plays: every distinct legal card is played out over 80 sampled deals of
+  the unseen cards (`HP.compareCards`), scored as tricks + 4 x chance of making the bid (or
+  setting it on defence); flagged when the best beats his card by 0.15 (strict) or 0.6 (big).
+  Checks take about 0.1 s. Bids, trump calls and discards are compared with the tip. The game
+  pauses until "Got it" (or moves on after 9 s with `coachWait: 'auto'`). The "would anyone
+  notice" lines come from simple cases: beating your partner's winning card (everyone sees),
+  leading a suit an opponent has shown out of (everyone saw), wasting a high card or using a
+  bigger winner than needed (nobody can tell until you later play a lower card), discards
+  (nobody sees). It's an estimate using the Normal computer's play, not a solved game: say so.
+- **Bid practice** (`bidGuess`). On a bid, Tip asks for Ken's bid first, then shows the tip with
+  `HP.bidBreakdown` (what trumps, bars, side aces, the kitty and partner are each worth).
+- **Tip** (under the table): the hint for the current choice, cleared when you act.
+- **Count** (under the table): what's still out with the count-down that got there; pauses the
+  game. Count checks are counted.
+- **Tutorial** (toggle under the table, `LEARN.tutorial`): the tip on every choice
+  (`tutorialTips`) and call-outs, as a pair for the bars ("Bars: 3-4, say three-four"), when trump
+  is called and when something being practiced happens (`callRight/Left/Trumps/Voids`). The
+  trick waits for a tap while a call-out shows; a call-out replaces that trick's question. Ken's
+  own bars are "already counted".
+- **Keep-count questions** (`askOften`, `askRight/Left/Trumps/Voids`) pause the game and ask how
+  many are still out, or who has shown out of a suit, after a trick with a bar or trump-in, or
+  before Ken's lead. At most one per trick. A miss shows the count-down. After an answer the game
+  moves on by itself (1.5 s right, 3 s miss or skip); tapping holds it. "Still out" means not yet
+  seen by Ken (`HP.unseen`). The engine records who played each card (`playSeat`, `playTrick`)
+  and when each player showed out (`voidAt`).
+- **Help** opens with the counting tricks, then the rules. Bars don't get buried in the kitty
+  (nobody discards one); they go unplayed only in a hoss sit-out hand or a set-aside kitty.
+- The results screen shows the coach tally, the bid guess and the keep-count score, and the
+  last-10-hands rate (`hp.memstats`).
 
 ## Hand review
 
-At the end of each hand, "Review my hand" lists the choices where you differed from the tutor
+At the end of each hand, "Review my hand" lists the choices where you differed from the tip
 (which plays like the Normal computer). The solo controller records each of your decisions with
 the tutor's pick (`g.log`; card plays keep a snapshot of the game). For card plays,
 `HP.compareCards` plays both cards against 60 sampled deals of the unseen cards and the review
 lists the play only if the tutor's card did clearly better: at least 0.25 tricks, or 8 points
 better odds of making the bid (or setting the other team). Bids, trump and discards show the
-tutor's reasoning with no score. Solo only: online games run on the server.
+tip's reasoning with no score. When the coach already played out a card, the review reuses
+that. Solo only: online games run on the server.
+
+## Testing
+
+`node tools/sim.cjs` plays full computer games on every deck and checks they finish. Run it
+after any engine or bidding change. `.vercelignore` keeps `tools/` and this file off the site.
 
 ## Deploy
 
@@ -81,7 +93,7 @@ production. No build step: Vercel serves the files as they are.
 
 - `window.HP_STANDALONE = true` puts the page in solo-only mode. Open `index.html` in a browser
   to play. Saved games and settings live in localStorage (`hp.game`, `hp.settings`, `hp.level`,
-  `hp.hints`).
+  `hp.learn`, `hp.memstats`).
 - The two-player table mode (`OnlineController`) connects over WebSocket to `/ws` on the same
   host. That server is not in this folder yet: it lived in Claude Duet and has to be brought over
   or rewritten before two-player play works.
