@@ -40,7 +40,13 @@ the game rules, so changing it never restarts the game. All of it is in the solo
   (`coachNotice`). Card plays: every distinct legal card is played out over 80 sampled deals of
   the unseen cards (`HP.compareCards`), scored as tricks + 4 x chance of making the bid (or
   setting it on defence); flagged when the best beats his card by 0.15 (strict) or 0.6 (big).
-  Checks take about 0.1 s. Bids, trump calls and discards are compared with the tip. The game
+  Checks take about 0.1 s. A suspected mistake is played out again on 160 fresh deals before it
+  is shown. A card that can't win the trick is compared only as the lowest card of its suit
+  (holding a higher card is never worse; the rollout's simple players can make it look worse, which
+  once told Ken to throw Q♥ instead of J♥); throwing a higher one is a small strict-mode note.
+  The card-play Tip uses the same cached play-out (`judgeCards`, `playTip`), so Tip and coach
+  never disagree, and playing the tip's card is never flagged. While the check runs nothing
+  shows (no red frame until there is a verdict). Bids, trump calls and discards are compared with the tip. The game
   pauses until "Got it" (or moves on after 9 s with `coachWait: 'auto'`). The "would anyone
   notice" lines come from simple cases: beating your partner's winning card (everyone sees),
   leading a suit an opponent has shown out of (everyone saw), wasting a high card or using a
