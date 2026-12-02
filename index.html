@@ -179,6 +179,50 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
 .sheet .note { font-size: 12px; color: var(--muted); }
 .cn { font-weight: 700; white-space: nowrap; background: var(--card); color: var(--card-ink); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 .cn.red { color: var(--card-red); }
+/* Wide screens (a laptop, or a TV through AirPlay): table on the left, tools and coach on the
+   right, hand across the bottom, everything larger so a room can read it. Phones in landscape are
+   too short for this and keep the phone layout. */
+.side { display: contents; }
+@media (min-width: 900px) and (min-height: 560px) and (orientation: landscape) {
+  body { font-size: 18px; }
+  .wrap#app { max-width: 1600px; display: grid; column-gap: 28px; row-gap: 10px; padding-block: 12px 16px;
+    grid-template-columns: minmax(0, 1.4fr) minmax(340px, 1fr);
+    grid-template-areas: "head head" "score side" "contract side" "table side" "hhead hhead" "hand hand" "legend legend";
+    grid-template-rows: auto auto auto 1fr auto auto auto; }
+  #app > header { grid-area: head; } #app > .score { grid-area: score; } #app > .contract { grid-area: contract; font-size: 17px; }
+  #app > .table { grid-area: table; } #app > .handhead { grid-area: hhead; } #app > .hand { grid-area: hand; } #app > .legend { grid-area: legend; }
+  .side { grid-area: side; display: flex; flex-direction: column; gap: 12px; align-self: start; }
+  header h1 { font-size: 34px; }
+  .tbtn { font-size: 16px; padding: 8px 16px; }
+  .tools .tbtn { font-size: 17px; min-height: 44px; padding: 8px 20px; }
+  .team .lbl, .trumpbox .lbl { font-size: 13px; }
+  .team .num { font-size: 36px; } .team .sub, .trumpgoal { font-size: 15px; }
+  .trumpname { font-size: 20px; } .trumpcard { width: 54px; height: 72px; font-size: 50px; }
+  .table { height: auto; min-height: clamp(290px, 42vh, 560px); }
+  .seat { font-size: 18px; } .seat .info { font-size: 15px; } .seat .bub { font-size: 17px; }
+  .s-w, .s-e { max-width: 130px; }
+  .trick { transform: translate(-50%, -52%) scale(1.55); }
+  .status { padding: 14px 18px; min-height: 120px; font-size: 19px; }
+  .status .msg .cc, .status .msg .cn2, .math, .trail, .hint { font-size: 17px; }
+  .callout { font-size: 19px; }
+  .qlbl, .hint::before, .callout::before { font-size: 13px; }
+  .abtn { padding: 12px 18px; font-size: 18px; }
+  .handhead { font-size: 14px; }
+  .hand { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+  .hand .card { border-radius: 9px; padding: 5px 0 0 7px; }
+  .hand .card .r { font-size: 28px; } .hand .card .p { font-size: 26px; } .hand .card .big { font-size: 40px; right: 6px; bottom: 3px; }
+  .hand .card .tag { font-size: 13px; bottom: -10px; }
+  .sheet { max-width: 760px; font-size: 18px; }
+  .sheet h2 { font-size: 28px; }
+}
+@media (min-width: 1400px) and (min-height: 940px) and (orientation: landscape) {
+  .table { min-height: clamp(290px, 52vh, 680px); }
+  .trick { transform: translate(-50%, -52%) scale(2); }
+  .seat { font-size: 21px; } .seat .info { font-size: 17px; }
+  .status { font-size: 21px; } .status .msg .cc, .status .msg .cn2, .math, .trail, .hint { font-size: 19px; }
+  .hand { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); }
+  .hand .card .r { font-size: 34px; } .hand .card .p { font-size: 30px; } .hand .card .big { font-size: 48px; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .hand .card, .abtn { transition: transform .12s ease, box-shadow .12s ease; }
 
@@ -255,10 +299,12 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     <div class="seat s-s" id="seat0"></div>
     <div class="trick" id="trick"></div>
   </div>
+  <div class="side">
   <div class="conn" id="conn" hidden></div>
   <div class="tools"><button class="tbtn" id="bTip">Tip</button><button class="tbtn" id="bCount">Count</button><button class="tbtn" id="bTut" aria-pressed="false">Tutorial</button><span class="toolnote" id="toolNote"></span></div>
   <div class="status" id="status"><div class="msg" id="msg"></div><div class="hint" id="hint" hidden></div><div class="callout" id="callout" hidden></div></div>
   <div class="actions" id="actions"></div>
+  </div>
   <div class="handhead"><span id="handLbl">Your hand</span><span id="handCount"></span></div>
   <div class="hand" id="hand"></div>
   <p class="legend" id="bowerNote" hidden></p>

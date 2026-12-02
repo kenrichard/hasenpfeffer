@@ -91,6 +91,14 @@ decision is the play-out.
 - The results screen shows the coach tally, the bid guess and the keep-count score, and the
   last-10-hands rate (`hp.memstats`).
 
+## Wide screens
+
+On a landscape screen at least 900 x 560 (a laptop, an iPad, or a TV through AirPlay) the page
+switches to a two-column layout: table on the left, tools, coach and buttons on the right, the
+hand across the bottom, all larger. A second step at 1400 x 940 (a 1080p TV) scales up again.
+Phones in landscape are too short and keep the phone layout. The right column is the `.side`
+wrapper, which is `display: contents` on phones so it changes nothing there.
+
 ## Hand review
 
 At the end of each hand, "Review my hand" lists the choices where you differed from the tip
