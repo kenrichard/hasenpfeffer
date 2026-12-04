@@ -1,7 +1,8 @@
 # Hasenpfeffer
 
 The Pennsylvania Dutch double-deck euchre game: you and a partner against two computer players,
-with bidding, hoss / double hoss, bowers, a kitty, hints, and three difficulty levels.
+with bidding, hoss / double hoss, bars, a kitty, a coach and two levels of computer players.
+Solo only: you and a computer partner against two computer players.
 
 Started in Claude Duet and moved here on 2026-11-22. The source was the claude.ai artifact
 https://claude.ai/artifact/SBwdpEKMBHpjePLvpWzVon (version of 2026-11-21).
@@ -9,25 +10,29 @@ https://claude.ai/artifact/SBwdpEKMBHpjePLvpWzVon (version of 2026-11-21).
 ## Files
 
 - `index.html`: the whole game in one page. The first `<script>` is the engine (pure game logic
-  and computer players); it exports through `module.exports` when loaded in Node, so a server or
-  tests can reuse it. The second script is the browser client.
+  and computer players); it exports through `module.exports` when loaded in Node, so the tools
+  can reuse it. The second script is the browser client.
 
-## Deck
+## Rules
 
-Ken's family plays with **only J, Q, K, A, from four decks**: 64 cards, four of every card,
-15 each, 15 tricks, 4 left over as the kitty, game to 64. That is the default (`deck: 'J4'`,
-`target: 64`). No low cards: don't switch the default back to 7–A. Settings also offer 64 cards
-from two decks of 7–A, 48 cards (9–A, 12 each) and 32 cards (J–A from two decks, 8 each).
+The game plays **only Ken's family's rules**: four decks of J, Q, K, A (64 cards), 15 each, 15
+tricks, 4 in the kitty, game to 64. Bars on. The high bidder calls trump, then takes the kitty
+and puts 4 down. Bids 9 to 11; hoss (partner passes 2 and sits out, worth 30) and double hoss (no
+cards from partner, worth 60); a failed hoss loses its full value. Everyone passes: the dealer is
+stuck at 8. The high bidder leads. The other team scores its tricks. All of it is the `RULES`
+constant in the engine (`g.d`); there are no settings, and the code has no branches for other
+rules. Ken decided this on 2026-12-04 so the code could be simpler: don't add rule options back.
 
-The number of decks is `copies` in the `DECKS` table in `derive()`. The computer players' bidding
-thresholds are set per deck there too (`ai: { hoss, dhoss, safety }`). The J4 and 32-card numbers came from simulating games: on the 32-card deck the original numbers made computers
-hoss on about 60% of hands and fail most of them, so scores sank and games never ended. If you
-change bidding or the deck, rerun a simulation that plays full games and check that they finish.
+Computer players come in two levels, picked on the **Game** screen (`hp.level`): `normal` plays
+the rule-based `aiPlay`, `strong` plays out likely deals before each card (`aiPlayHard`). Bids and
+trump calls play the hand out at both levels. Switching level doesn't need a new game.
+
+If you change bidding or play, run `node tools/sim.cjs` and check that games finish.
 
 ## Words
 
 The family calls the bowers **bars** (right bar, left bar). Use "bar" in everything the player
-sees; the code keeps the `bowers` setting name.
+sees.
 
 ## Learning features
 
@@ -62,15 +67,15 @@ Numbered bids and trump calls come from playing the hand out (`bidSim`): 60 rand
 cards the bidder can't see, each played out with every suit as trump by four Normal computers,
 seeded from the game so the same hand always gets the same answer (cached in `g.simCache`;
 about 0.1 s). The bid is the highest number the team makes at least `d.ai.make` of the time:
-0.7 for the J4 deck, from `tools/tune_make.cjs` (one team at each level against 0.75, 200 games
-each: 0.65 to 0.7 scored best; 0.8 and up lost clearly). Other decks use 0.75, untuned. Hoss
+0.7, from `tools/tune_make.cjs` (one team at each level against 0.75, 200 games
+each: 0.65 to 0.7 scored best; 0.8 and up lost clearly). Hoss
 and double hoss still use the old hand estimator (`estTricks`) and thresholds.
 
 Why: the old estimator valued a left bar almost like a right bar and chose diamonds (3 left bars,
 8 trumps) over hearts (3 right bars, 5 trumps) for a hand Ken asked about; played out, hearts
-was better. `tools/fit.cjs` fits card values to 40,000 played hands; for J4 a right bar is worth
+was better. `tools/fit.cjs` fits card values to 40,000 played hands; a right bar is worth
 about 0.99 tricks, a left bar 0.59, trump A/K/Q about 0.4 each, a side ace 0.24, and partner plus
-kitty about 6.3. Those values (`DECKS.J4.worth`) only explain the bid in the breakdown; the
+kitty about 6.3. Those values (`RULES.worth`) only explain the bid in the breakdown; the
 decision is the play-out.
 - **Tip** (under the table): the hint for the current choice, cleared when you act.
 - **Count** (under the table): what's still out with the count-down that got there; pauses the
@@ -108,12 +113,12 @@ the tutor's pick (`g.log`; card plays keep a snapshot of the game). For card pla
 lists the play only if the tutor's card did clearly better: at least 0.25 tricks, or 8 points
 better odds of making the bid (or setting the other team). Bids, trump and discards show the
 tip's reasoning with no score. When the coach already played out a card, the review reuses
-that. Solo only: online games run on the server.
+that.
 
 ## Testing
 
-`node tools/sim.cjs [games]` plays full computer games on every deck and checks they finish
-(about 1.5 minutes at the default 12 games per deck). Run it after any engine or bidding change.
+`node tools/sim.cjs [games]` plays full computer games at both levels and checks they finish
+(Normal takes seconds; Strong takes minutes). Run it after any engine or bidding change.
 `tools/engine.cjs` loads the engine from `index.html` for these scripts. `.vercelignore` keeps `tools/` and this file off the site.
 
 ## Deploy
@@ -124,9 +129,7 @@ production. No build step: Vercel serves the files as they are.
 
 ## State
 
-- `window.HP_STANDALONE = true` puts the page in solo-only mode. Open `index.html` in a browser
-  to play. Saved games and settings live in localStorage (`hp.game`, `hp.settings`, `hp.level`,
-  `hp.learn`, `hp.memstats`).
-- The two-player table mode (`OnlineController`) connects over WebSocket to `/ws` on the same
-  host. That server is not in this folder yet: it lived in Claude Duet and has to be brought over
-  or rewritten before two-player play works.
+Open `index.html` in a browser to play. Saved in localStorage: `hp.game`, `hp.level`, `hp.learn`,
+`hp.memstats`. A game saved before the rules were fixed carries on only if it used the J–A
+four-deck deck. Two-player mode was removed on 2026-12-04 (its server never came over from
+Claude Duet).

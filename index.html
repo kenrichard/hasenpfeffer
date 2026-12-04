@@ -112,6 +112,7 @@ header h1 { font-family: var(--f-display); font-weight: 700; font-size: 24px; ma
 @media (max-width: 480px) { header { flex-wrap: wrap; } header h1 { flex-basis: 100%; } }
 .ck { display: flex; gap: 8px; align-items: center; font-weight: 400; }
 .ck input { width: 18px; height: 18px; }
+.ck.lvl { align-items: flex-start; padding: 6px 0; } .ck.lvl input { margin-top: 3px; flex: none; }
 .cks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
 .glabel { font-weight: 700; font-size: 14px; }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: -2px; }
@@ -226,65 +227,15 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .hand .card, .abtn { transition: transform .12s ease, box-shadow .12s ease; }
 
-.lobby { display: flex; flex-direction: column; gap: 12px; }
-.lobby .intro { color: var(--muted); max-width: 60ch; margin: 0; }
-.choice { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
-.choice h2 { font-family: var(--f-display); font-size: 20px; margin: 0; }
-.choice p { margin: 0; color: var(--muted); }
-.choice input { font: inherit; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
-.choice .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.code { font-family: var(--f-display); font-size: 40px; letter-spacing: .18em; font-weight: 700; }
-.err { color: var(--red); font-weight: 700; min-height: 1.2em; margin: 0; }
-.conn { font-size: 12px; color: var(--muted); }
-.conn.off { color: var(--red); font-weight: 700; }
 </style>
 
 
-<div class="wrap" id="lobby" hidden>
-  <header><h1>Hasenpfeffer</h1></header>
-  <div class="lobby">
-    <p class="intro">The Pennsylvania Dutch euchre game. Practice alone with a computer partner, or sit across from someone on their own phone against two computer players.</p>
-    <div class="choice">
-      <h2>Play solo</h2>
-      <p>You and a computer partner against Amos and Esther.</p>
-      <div><button class="abtn primary" id="lSolo">Play solo</button></div>
-    </div>
-    <div class="choice">
-      <h2>Start a table for two</h2>
-      <p>You get a code to send your partner. The game starts when they join.</p>
-      <label for="lName1">Your name</label>
-      <input id="lName1" maxlength="16" autocomplete="nickname" placeholder="Ken">
-      <div><button class="abtn primary" id="lCreate">Start a table</button></div>
-    </div>
-    <div class="choice">
-      <h2>Join a table</h2>
-      <div class="two">
-        <div><label for="lCode">Table code</label><input id="lCode" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD"></div>
-        <div><label for="lName2">Your name</label><input id="lName2" maxlength="16" autocomplete="nickname"></div>
-      </div>
-      <div><button class="abtn primary" id="lJoin">Join</button></div>
-    </div>
-    <p class="err" id="lErr" role="alert"></p>
-  </div>
-</div>
-
-<div class="wrap" id="waiting" hidden>
-  <header><h1>Hasenpfeffer</h1></header>
-  <div class="choice">
-    <h2>Your table is ready</h2>
-    <p>Send this code to your partner. They open this same page and tap Join.</p>
-    <div class="code" id="wCode">----</div>
-    <p id="wLink" style="word-break:break-all"></p>
-    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="abtn" id="wCopy">Copy link</button><button class="abtn" id="wLeave">Leave</button></div>
-    <p class="conn" id="wStatus">Waiting for your partner…</p>
-  </div>
-</div>
-<div class="wrap" id="app" hidden>
+<div class="wrap" id="app">
   <header>
     <h1>Hasenpfeffer</h1>
     <button class="tbtn" id="bLearn">Learn</button>
     <button class="tbtn" id="bRules">Help</button>
-    <button class="tbtn" id="bSet">Settings</button>
+    <button class="tbtn" id="bSet">Game</button>
   </header>
   <div class="score">
     <div class="team" id="tUs"><span class="lbl" id="usLbl">You &amp; partner</span><span class="num" id="sUs">0</span><span class="sub" id="kUs"></span></div>
@@ -300,7 +251,6 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     <div class="trick" id="trick"></div>
   </div>
   <div class="side">
-  <div class="conn" id="conn" hidden></div>
   <div class="tools"><button class="tbtn" id="bTip">Tip</button><button class="tbtn" id="bCount">Count</button><button class="tbtn" id="bTut" aria-pressed="false">Tutorial</button><span class="toolnote" id="toolNote"></span></div>
   <div class="status" id="status"><div class="msg" id="msg"></div><div class="hint" id="hint" hidden></div><div class="callout" id="callout" hidden></div></div>
   <div class="actions" id="actions"></div>
@@ -323,37 +273,22 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   const RV = { '7': 1, '8': 2, '9': 3, '10': 4, 'J': 5, 'Q': 6, 'K': 7, 'A': 8 };
   const SEATS = ['You', 'West', 'Partner', 'East'];
 
-  function defaults() {
-    return {
-      deck: 'J4',          // 'J4': J-A from four decks, 15 each, 4 kitty. '64': 7-A doubled, 15 each, 4 kitty. '48': 9-A doubled, 12 each, no kitty. '32': J-A doubled, 8 each, no kitty
-      kitty: 'after',      // 'after': call trump then take kitty, 'before': see kitty then call, 'aside': not used
-      bowers: true,
-      defendersScore: true,
-      allPass: 'stuck',    // 'stuck' dealer must play at the minimum, 'redeal'
-      firstLead: 'bidder', // 'bidder' or 'left' of dealer
-      target: 64,
-      swap: 2,
-      capBids: true,       // numbered bids stop short of every trick (6 of 8, 8 of 12, 11 of 15); stronger hands go hoss
-      doubleHoss: true,    // allow a double hoss: alone with no swap, worth double
-      hossFail: 'full'     // 'full': a failed hoss loses its value, 'half': loses half
-    };
-  }
-  function derive(s) {
-    const DECKS = {
-      'J4': { copies: 4, hand: 15, kitty: 4, minBid: 9, stuckBid: 8, capCut: 4, ranks: ['J', 'Q', 'K', 'A'], ai: { hoss: 0.7, dhoss: 0.8, safety: 1, make: 0.7 }, // make: bid what the team makes 70% of the time (tools/tune_make.cjs)
-        // what each card is worth in team tricks, fitted by tools/fit.cjs from 40,000 played-out hands
-        worth: { base: 6.32, right: 0.992, left: 0.585, trumpA: 0.428, trumpK: 0.403, trumpQ: 0.378, extraLen: 0.17, sideAce1: 0.236, sideAce2: 0.335, sideKingA: 0.023, sideKing: -0.096, void: 0.184, single: 0.155 } },
-      '64': { hand: 15, kitty: 4, minBid: 9, stuckBid: 8, capCut: 4, ranks: ['7', '8', '9', '10', 'J', 'Q', 'K', 'A'] },
-      '48': { hand: 12, kitty: 0, minBid: 6, stuckBid: 6, capCut: 4, ranks: ['9', '10', 'J', 'Q', 'K', 'A'] },
-      '32': { hand: 8, kitty: 0, minBid: 4, stuckBid: 4, capCut: 2, ranks: ['J', 'Q', 'K', 'A'], ai: { hoss: 0.8, dhoss: 0.95, safety: 1 } }
-    };
-    // computer bidding thresholds: hoss/dhoss are the share of all tricks the hand must be worth alone;
-    // safety is taken off a numbered bid. The small deck needs its own numbers (tuned by simulation).
-    const ai = Object.assign({ hoss: 0.62, dhoss: 0.7, safety: 0, make: 0.75 }, (DECKS[s.deck] || DECKS['J4']).ai);
-    const x = DECKS[s.deck] || DECKS['J4'];
-    const hand = x.hand;
-    return { hand, kitty: x.kitty, tricks: hand, minBid: x.minBid, stuckBid: x.stuckBid, cap: s.capBids ? hand - x.capCut : hand, hoss: 2 * hand, dhoss: 4 * hand, ranks: x.ranks, copies: x.copies || 2, ai, worth: x.worth || null };
-  }
+  // Ken's family rules, the only rules this game plays:
+  // four decks of J, Q, K, A (64 cards), 15 each, 15 tricks, 4 in the kitty, game to 64.
+  // Bars on (right bar = trump jack, left bar = same-color jack). The high bidder calls trump, then
+  // picks up the kitty and puts 4 down. Bids run 9 to 11; stronger hands go hoss (partner passes 2
+  // cards and sits out; all 15 tricks, worth 30) or double hoss (no cards from partner, worth 60);
+  // a failed hoss loses its full value. If everyone passes, the dealer is stuck at 8. The high bidder
+  // leads first. The other team scores a point per trick it takes.
+  const RULES = {
+    hand: 15, tricks: 15, kitty: 4, copies: 4, ranks: ['J', 'Q', 'K', 'A'],
+    minBid: 9, cap: 11, stuckBid: 8, swap: 2, hoss: 30, dhoss: 60, target: 64,
+    // computer bidding: bid what the team makes 70% of the time (tools/tune_make.cjs); hoss when the
+    // hand is worth 70% of the tricks alone, double hoss at 80% (tools/sim.cjs)
+    ai: { hoss: 0.7, dhoss: 0.8, make: 0.7 },
+    // what each card is worth in team tricks, fitted by tools/fit.cjs from 40,000 played-out hands
+    worth: { base: 6.32, right: 0.992, left: 0.585, trumpA: 0.428, trumpK: 0.403, trumpQ: 0.378, extraLen: 0.17, sideAce1: 0.236, sideAce2: 0.335, sideKingA: 0.023, sideKing: -0.096, void: 0.184, single: 0.155 }
+  };
 
   // seeded RNG stored as a number so the game can be saved
   function rand(g) {
@@ -368,60 +303,58 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   const label = (c) => (c.r + SYM[c.s]);
   // card name for tip lines: says when a jack is a bar (what some families call a bower)
   function lbl(g, c) {
-    if (g && g.s && g.s.bowers && g.trump && c.r === 'J') {
+    if (g && g.trump && c.r === 'J') {
       if (c.s === g.trump) return label(c) + ' (right bar)';
       if (c.s === MATE[g.trump]) return label(c) + ' (left bar)';
     }
     return label(c);
   }
-  function bowerCount(hand, trump, s) {
-    if (!s.bowers) return { right: 0, left: 0 };
+  function bowerCount(hand, trump) {
     return { right: hand.filter((c) => c.r === 'J' && c.s === trump).length, left: hand.filter((c) => c.r === 'J' && c.s === MATE[trump]).length };
   }
-  function bowerPhrase(hand, trump, s) {
-    const b = bowerCount(hand, trump, s), parts = [];
+  function bowerPhrase(hand, trump) {
+    const b = bowerCount(hand, trump), parts = [];
     if (b.right) parts.push(b.right === 1 ? 'a right bar' : b.right + ' right bars');
     if (b.left) parts.push(b.left === 1 ? 'a left bar' : b.left + ' left bars');
     return parts.length ? parts.join(' and ') : '';
   }
 
-  function effSuit(c, trump, s) {
-    if (s.bowers && trump && c.r === 'J' && c.s === MATE[trump]) return trump;
+  function effSuit(c, trump) {
+    if (trump && c.r === 'J' && c.s === MATE[trump]) return trump;
     return c.s;
   }
-  function isTrump(c, trump, s) { return !!trump && effSuit(c, trump, s) === trump; }
+  function isTrump(c, trump) { return !!trump && effSuit(c, trump) === trump; }
   // strength of a card in a trick; 0 means it cannot win
-  function power(c, trump, led, s) {
-    const es = effSuit(c, trump, s);
+  function power(c, trump, led) {
+    const es = effSuit(c, trump);
     if (trump && es === trump) {
-      if (s.bowers && c.r === 'J') return c.s === trump ? 300 : 299;
+      if (c.r === 'J') return c.s === trump ? 300 : 299;
       return 200 + RV[c.r];
     }
     if (es === led) return 100 + RV[c.r];
     return 0;
   }
   // strength of a card within its own suit, used for planning
-  function selfPower(c, trump, s) { return power(c, trump, effSuit(c, trump, s), s); }
+  function selfPower(c, trump) { return power(c, trump, effSuit(c, trump)); }
 
   function makeDeck(d) {
     const deck = [];
     let n = 0;
-    for (let copy = 0; copy < (d.copies || 2); copy++) for (const su of SUITS) for (const r of d.ranks) deck.push({ id: n++, s: su, r });
+    for (let copy = 0; copy < d.copies; copy++) for (const su of SUITS) for (const r of d.ranks) deck.push({ id: n++, s: su, r });
     return deck;
   }
 
-  function sortHand(hand, trump, s) {
+  function sortHand(hand, trump) {
     const order = trump ? [trump].concat(trump === 'S' || trump === 'C' ? ['H', 'C', 'D', 'S'] : ['S', 'H', 'C', 'D']).filter((x, i, a) => a.indexOf(x) === i) : ['S', 'H', 'C', 'D'];
     return hand.slice().sort((a, b) => {
-      const sa = order.indexOf(effSuit(a, trump, s)), sb = order.indexOf(effSuit(b, trump, s));
+      const sa = order.indexOf(effSuit(a, trump)), sb = order.indexOf(effSuit(b, trump));
       if (sa !== sb) return sa - sb;
-      return selfPower(b, trump, s) - selfPower(a, trump, s) || a.id - b.id;
+      return selfPower(b, trump) - selfPower(a, trump) || a.id - b.id;
     });
   }
 
-  function newGame(settings, seed) {
-    const s = Object.assign(defaults(), settings || {});
-    const g = { s, d: derive(s), rng: (seed == null ? (Date.now() & 0x7fffffff) : seed) | 0, scores: [0, 0], dealer: 3, handNo: 0, phase: 'new', history: [] };
+  function newGame(seed) {
+    const g = { d: RULES, rng: (seed == null ? (Date.now() & 0x7fffffff) : seed) | 0, scores: [0, 0], dealer: 3, handNo: 0, phase: 'new', history: [] };
     return g;
   }
 
@@ -434,7 +367,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     let k = 0;
     for (let r = 0; r < d.hand; r++) for (let p = 0; p < 4; p++) g.hands[(g.dealer + 1 + p) % 4].push(deck[k++]);
     g.kitty = deck.slice(k);
-    for (let p = 0; p < 4; p++) g.hands[p] = sortHand(g.hands[p], null, g.s);
+    for (let p = 0; p < 4; p++) g.hands[p] = sortHand(g.hands[p], null);
     g.bids = [null, null, null, null];
     g.bidTurn = next(g.dealer);
     g.bidCount = 0;
@@ -453,7 +386,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     const opts = [];
     for (let v = Math.max(g.d.minBid, cur + 1); v <= g.d.cap; v++) opts.push(v);
     if (cur < g.d.tricks + 1) opts.push('H');
-    if (g.s.doubleHoss && cur < g.d.tricks + 2) opts.push('D');
+    if (cur < g.d.tricks + 2) opts.push('D');
     return opts;
   }
 
@@ -468,11 +401,8 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     if (g.bidCount < 4) { g.bidTurn = next(seat); return; }
     // bidding over
     if (g.high) setContract(g, g.high.seat, g.high.value, false);
-    else if (g.s.allPass === 'stuck') setContract(g, g.dealer, g.d.stuckBid, true);
-    else { g.phase = 'redeal'; }
+    else setContract(g, g.dealer, g.d.stuckBid, true); // everyone passed: the dealer is stuck
   }
-
-  function redeal(g) { g.dealer = next(g.dealer); g.handNo--; startHand(g); g.redealt = true; }
 
   function setContract(g, seat, value, stuck) {
     g.bidder = seat; g.stuck = stuck;
@@ -480,7 +410,6 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     g.double = value === 'D';
     g.contract = g.hawsey ? g.d.tricks : value;
     g.phase = 'trump';
-    if (g.d.kitty && g.s.kitty === 'before') takeKitty(g);
   }
 
   function takeKitty(g) {
@@ -495,20 +424,20 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   function declareTrump(g, suit) {
     if (g.phase !== 'trump') throw new Error('not trump phase');
     g.trump = suit;
-    if (g.d.kitty && g.s.kitty === 'after') takeKitty(g);
-    for (let p = 0; p < 4; p++) g.hands[p] = sortHand(g.hands[p], suit, g.s);
-    if (g.hawsey) { g.sitOut = (g.bidder + 2) % 4; if (g.double || !g.s.swap) afterGive(g); else g.phase = 'give'; }
+    takeKitty(g);
+    for (let p = 0; p < 4; p++) g.hands[p] = sortHand(g.hands[p], suit);
+    if (g.hawsey) { g.sitOut = (g.bidder + 2) % 4; if (g.double) afterGive(g); else g.phase = 'give'; }
     else afterGive(g);
   }
 
   function giveCards(g, ids) {
     if (g.phase !== 'give') throw new Error('not give phase');
-    const p = g.sitOut, n = Math.min(g.s.swap, g.hands[p].length);
+    const p = g.sitOut, n = Math.min(g.d.swap, g.hands[p].length);
     if (ids.length !== n) throw new Error('give exactly ' + n);
     const cards = ids.map((id) => g.hands[p].find((c) => c.id === id));
     if (cards.some((c) => !c)) throw new Error('card not in hand');
     g.hands[p] = g.hands[p].filter((c) => ids.indexOf(c.id) < 0);
-    g.hands[g.bidder] = sortHand(g.hands[g.bidder].concat(cards), g.trump, g.s);
+    g.hands[g.bidder] = sortHand(g.hands[g.bidder].concat(cards), g.trump);
     g.received = ids.slice();
     afterGive(g);
   }
@@ -532,26 +461,26 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   function activeCount(g) { return g.sitOut == null ? 4 : 3; }
 
   function startPlay(g) {
-    let lead = g.s.firstLead === 'bidder' ? g.bidder : next(g.dealer);
+    let lead = g.bidder;
     if (lead === g.sitOut) lead = next(lead);
     g.turn = lead; g.leader = lead; g.trick = []; g.phase = 'play';
   }
 
-  function ledSuit(g) { return g.trick.length ? effSuit(g.trick[0].card, g.trump, g.s) : null; }
+  function ledSuit(g) { return g.trick.length ? effSuit(g.trick[0].card, g.trump) : null; }
 
   function legal(g, seat) {
     const h = g.hands[seat], led = ledSuit(g);
     if (!led) return h.slice();
-    const f = h.filter((c) => effSuit(c, g.trump, g.s) === led);
+    const f = h.filter((c) => effSuit(c, g.trump) === led);
     return f.length ? f : h.slice();
   }
 
   function currentWinner(g) {
     if (!g.trick.length) return null;
     const led = ledSuit(g);
-    let best = g.trick[0], bp = power(best.card, g.trump, led, g.s);
+    let best = g.trick[0], bp = power(best.card, g.trump, led);
     for (let i = 1; i < g.trick.length; i++) {
-      const p = power(g.trick[i].card, g.trump, led, g.s);
+      const p = power(g.trick[i].card, g.trump, led);
       if (p > bp) { best = g.trick[i]; bp = p; }
     }
     return best;
@@ -563,7 +492,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     if (!card) throw new Error('card not in hand');
     if (legal(g, seat).indexOf(card) < 0) throw new Error('must follow suit');
     const led = ledSuit(g);
-    if (led && effSuit(card, g.trump, g.s) !== led) {
+    if (led && effSuit(card, g.trump) !== led) {
       if (!g.voids[seat][led] && g.voidAt) g.voidAt[seat][led] = { trick: g.trickNo, card };
       g.voids[seat][led] = true;
     }
@@ -591,14 +520,13 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   function endHand(g) {
     const T = g.d.tricks, bt = team(g.bidder), bTricks = g.tricks[bt], dTricks = g.tricks[1 - bt];
     let made, bidPts;
-    if (g.hawsey) { const v = g.double ? g.d.dhoss : g.d.hoss; made = bTricks === T; bidPts = made ? v : -(g.s.hossFail === 'half' ? v / 2 : v); }
+    if (g.hawsey) { const v = g.double ? g.d.dhoss : g.d.hoss; made = bTricks === T; bidPts = made ? v : -v; }
     else { made = bTricks >= g.contract; bidPts = made ? bTricks : -g.contract; }
-    const defPts = g.s.defendersScore ? dTricks : 0;
-    const pts = [0, 0]; pts[bt] = bidPts; pts[1 - bt] = defPts;
+    const pts = [0, 0]; pts[bt] = bidPts; pts[1 - bt] = dTricks;
     g.scores[0] += pts[0]; g.scores[1] += pts[1];
     g.result = { made, pts, bidder: g.bidder, contract: g.contract, hawsey: g.hawsey, double: g.double, stuck: g.stuck, tricks: g.tricks.slice(), trump: g.trump };
     g.history.push(g.result);
-    const t = g.s.target, a = g.scores[0] >= t, b = g.scores[1] >= t;
+    const t = g.d.target, a = g.scores[0] >= t, b = g.scores[1] >= t;
     if (a || b) {
       g.winner = a && b ? bt : (a ? 0 : 1);
       g.phase = 'gameOver';
@@ -619,34 +547,35 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
 
   // number of unseen cards that would beat c when c's suit is led
   function higherOut(g, seat, c, pool) {
-    const es = effSuit(c, g.trump, g.s), p = power(c, g.trump, es, g.s);
-    return (pool || unseen(g, seat)).filter((x) => effSuit(x, g.trump, g.s) === es && power(x, g.trump, es, g.s) > p).length;
+    const es = effSuit(c, g.trump), p = power(c, g.trump, es);
+    return (pool || unseen(g, seat)).filter((x) => effSuit(x, g.trump) === es && power(x, g.trump, es) > p).length;
   }
 
-  function trumpOut(g, seat, pool) { return (pool || unseen(g, seat)).filter((x) => isTrump(x, g.trump, g.s)).length; }
+  function trumpOut(g, seat, pool) { return (pool || unseen(g, seat)).filter((x) => isTrump(x, g.trump)).length; }
 
   function oppSeats(g, seat) { return [next(seat), (seat + 3) % 4].filter((x) => x !== g.sitOut); }
 
   // estimated tricks this hand takes with this trump; pass `parts` to get the pieces (for the bid breakdown)
-  function estTricks(hand, trump, s, d, parts) {
+  function estTricks(hand, trump, parts) {
+    const d = RULES;
     let t = 0;
     const add = (k, v) => { t += v; if (parts) parts[k] = (parts[k] || 0) + v; };
-    const tr = hand.filter((c) => isTrump(c, trump, s)).sort((a, b) => selfPower(b, trump, s) - selfPower(a, trump, s));
+    const tr = hand.filter((c) => isTrump(c, trump)).sort((a, b) => selfPower(b, trump) - selfPower(a, trump));
     let prevKey = null;
     for (const c of tr) {
       const key = c.s + c.r;
       let v;
-      if (s.bowers && c.r === 'J') v = c.s === trump ? 0.95 : 0.85;
+      if (c.r === 'J') v = c.s === trump ? 0.95 : 0.85;
       else v = { A: 0.7, K: 0.5, Q: 0.4, J: 0.35, '10': 0.3, '9': 0.27, '8': 0.25, '7': 0.25 }[c.r];
       if (key === prevKey) v *= 0.8;
       prevKey = key;
-      add(s.bowers && c.r === 'J' ? (c.s === trump ? 'right' : 'left') : 'trump', v);
+      add(c.r === 'J' ? (c.s === trump ? 'right' : 'left') : 'trump', v);
     }
     const fair = d.hand / 4;
     if (tr.length > fair + 1) add('long', 0.3 * (tr.length - fair - 1));
     for (const su of SUITS) {
       if (su === trump) continue;
-      const cs = hand.filter((c) => effSuit(c, trump, s) === su);
+      const cs = hand.filter((c) => effSuit(c, trump) === su);
       const aces = cs.filter((c) => c.r === 'A').length;
       const kings = cs.filter((c) => c.r === 'K').length;
       if (aces) add('ace', 0.6 + (aces > 1 ? 0.3 : 0));
@@ -660,17 +589,17 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   // what's behind the bid tip: every suit played out, the chance of making each bid, and what
   // the cards are worth (fitted values, where the deck has them)
   function bidBreakdown(g, seat) {
-    const d = g.d, s = g.s, hand = g.hands[seat];
+    const d = g.d, hand = g.hands[seat];
     const { sim, top, need } = bidValue(g, seat);
     const lines = [`Played out ${sim.deals} deals of the cards you can't see, with each suit as trump:`];
-    sim.suits.forEach((r) => lines.push(`${SYM[r.suit]} ${NAME[r.suit]}: about ${r.mean.toFixed(1)} tricks for your team (${trumpCount(hand, r.suit, s)} trumps)`));
+    sim.suits.forEach((r) => lines.push(`${SYM[r.suit]} ${NAME[r.suit]}: about ${r.mean.toFixed(1)} tricks for your team (${trumpCount(hand, r.suit)} trumps)`));
     const levels = [];
     for (let v = d.minBid; v <= Math.min(d.tricks, d.cap + 1); v++) levels.push(`${v}: ${Math.round(100 * makeChance(top, v))}%`);
     lines.push(`With ${NAME[top.suit].toLowerCase()}, your team makes ${levels.join(' · ')}.`);
     lines.push(`The tip bids the highest number your team makes at least ${Math.round(need * 100)}% of the time.`);
     const w = d.worth;
     if (w) {
-      const f = cardFeatures(hand, top.suit, s, d);
+      const f = cardFeatures(hand, top.suit);
       const names = { right: ['right bar', 'right bars'], left: ['left bar', 'left bars'], trumpA: ['trump ace', 'trump aces'], trumpK: ['trump king', 'trump kings'], trumpQ: ['trump queen', 'trump queens'], sideAce1: ['side suit with an ace', 'side suits with an ace'], sideAce2: ['side suit with a second ace', 'side suits with a second ace'], void: ['side suit you have none of', 'side suits you have none of'], single: ['side suit with one card', 'side suits with one card'] };
       const parts = Object.keys(names).filter((k) => f[k] && w[k] > 0.05).map((k) => `${f[k]} ${names[k][f[k] === 1 ? 0 : 1]} × ${w[k].toFixed(2)}`);
       if (f.extraLen * w.extraLen >= 0.05) parts.push(`extra trump length +${(f.extraLen * w.extraLen).toFixed(1)}`);
@@ -678,10 +607,11 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     }
     return lines;
   }
-  function cardFeatures(hand, trump, s, d) {
-    const isT = (c) => isTrump(c, trump, s), tr = hand.filter(isT), n = tr.length;
+  function cardFeatures(hand, trump) {
+    const d = RULES;
+    const isT = (c) => isTrump(c, trump), tr = hand.filter(isT), n = tr.length;
     const f = { right: 0, left: 0, trumpA: 0, trumpK: 0, trumpQ: 0, extraLen: Math.max(0, n - (d.hand / 4 + 1)), sideAce1: 0, sideAce2: 0, sideKingA: 0, sideKing: 0, void: 0, single: 0 };
-    tr.forEach((c) => { if (s.bowers && c.r === 'J') f[c.s === trump ? 'right' : 'left']++; else if (c.r === 'A') f.trumpA++; else if (c.r === 'K') f.trumpK++; else if (c.r === 'Q') f.trumpQ++; });
+    tr.forEach((c) => { if (c.r === 'J') f[c.s === trump ? 'right' : 'left']++; else if (c.r === 'A') f.trumpA++; else if (c.r === 'K') f.trumpK++; else if (c.r === 'Q') f.trumpQ++; });
     SUITS.forEach((su) => {
       if (su === trump) return;
       const cs = hand.filter((c) => !isT(c) && c.s === su), a = cs.filter((c) => c.r === 'A').length, k = cs.filter((c) => c.r === 'K').length;
@@ -694,13 +624,13 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
 
 
 
-  function bestTrump(hand, s, d) {
+  function bestTrump(hand) {
     let best = null, bv = -1;
-    for (const su of SUITS) { const v = estTricks(hand, su, s, d); if (v > bv) { bv = v; best = su; } }
+    for (const su of SUITS) { const v = estTricks(hand, su); if (v > bv) { bv = v; best = su; } }
     return { suit: best, est: bv };
   }
 
-  function trumpCount(hand, su, s) { return hand.filter((c) => isTrump(c, su, s)).length; }
+  function trumpCount(hand, su) { return hand.filter((c) => isTrump(c, su)).length; }
 
   /* ----- bidding and trump by playing the hand out ----- */
   // Deals the cards this seat can't see at random, many times, and plays each deal out with every
@@ -708,11 +638,10 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   // Seeded from the game, so asking twice about the same hand gives the same answer.
   const SIM_DEALS = 60;
   function simPlayOut(g, seat, hands, kitty, suit) {
-    const h = { s: g.s, d: g.d, rng: 1, scores: [0, 0], dealer: g.dealer, handNo: 1, history: [],
+    const h = { d: g.d, rng: 1, scores: [0, 0], dealer: g.dealer, handNo: 1, history: [],
       hands: hands.map((x) => x.slice()), kitty: kitty.slice(), bids: [null, null, null, null], high: { seat, value: g.d.minBid },
       bidder: seat, contract: g.d.minBid, hawsey: false, double: false, stuck: false, trump: null, sitOut: null, trick: [], tricks: [0, 0], trickNo: 0,
       played: [], playSeat: [], playTrick: [], voids: [{}, {}, {}, {}], voidAt: [{}, {}, {}, {}], discards: [], gave: [], received: [], fromKitty: [], lastTrick: null, result: null, phase: 'trump' };
-    if (h.d.kitty && h.s.kitty === 'before' && h.kitty.length) takeKitty(h);
     declareTrump(h, suit);
     let guard = 0;
     while (guard++ < 400) {
@@ -725,7 +654,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   }
   function bidSim(g, seat, deals) {
     const n = deals || SIM_DEALS, mine = g.hands[seat];
-    const key = [g.handNo, seat, n, g.s.deck, mine.map((c) => c.id).sort((a, b) => a - b).join('.')].join(':');
+    const key = [g.handNo, seat, n, mine.map((c) => c.id).sort((a, b) => a - b).join('.')].join(':');
     if (g.simCache && g.simCache.key === key) return g.simCache.res;
     const known = new Set(mine.map((c) => c.id));
     const pool = makeDeck(g.d).filter((c) => !known.has(c.id));
@@ -748,36 +677,35 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   }
   // chance the team takes at least v tricks with this trump
   function makeChance(r, v) { return r.dist.slice(Math.max(0, v)).reduce((a, b) => a + b, 0) / r.dist.reduce((a, b) => a + b, 0); }
-  let MAKE_JITTER = 0;
   function bidValue(g, seat) {
-    const sim = bidSim(g, seat), top = sim.suits[0], need = Math.min(0.97, Math.max(0.3, g.d.ai.make + MAKE_JITTER));
+    const sim = bidSim(g, seat), top = sim.suits[0], need = Math.min(0.97, Math.max(0.3, g.d.ai.make));
     let val = g.d.minBid - 1;
     for (let v = g.d.minBid; v <= g.d.tricks; v++) if (makeChance(top, v) >= need) val = v;
     return { sim, top, val, need };
   }
 
   function aiBid(g, seat) {
-    const d = g.d, s = g.s, hand = g.hands[seat];
+    const d = g.d, hand = g.hands[seat];
     const { sim, top, val, need } = bidValue(g, seat);
-    const suit = top.suit, est = estTricks(hand, suit, s, d);
-    const kittyBonus = d.kitty && s.kitty !== 'aside' ? 0.45 : 0;
+    const suit = top.suit, est = estTricks(hand, suit);
+    const kittyBonus = 0.45;
     const pct = (v) => Math.round(100 * makeChance(top, v)) + '%';
     const playedOut = `Playing out ${sim.deals} deals with ${NAME[suit].toLowerCase()} as trump, your team takes about ${top.mean.toFixed(1)} tricks`;
     const opts = bidOptions(g);
-    const n = trumpCount(hand, suit, s);
-    const bp = bowerPhrase(hand, suit, s);
+    const n = trumpCount(hand, suit);
+    const bp = bowerPhrase(hand, suit);
     const desc = `${n} ${NAME[suit].toLowerCase()}${bp ? ' (with ' + bp + ')' : ''} and about ${Math.round(est)} tricks on your own`;
     const solo = est + kittyBonus;
-    if (s.doubleHoss && opts.indexOf('D') >= 0 && solo >= d.tricks * d.ai.dhoss && n >= Math.ceil(d.hand * 0.6))
+    if (opts.indexOf('D') >= 0 && solo >= d.tricks * d.ai.dhoss && n >= Math.ceil(d.hand * 0.6))
       return { bid: 'D', suit, reason: `${desc}. You can take every trick without your partner's help, so go double hoss.` };
-    if (opts.indexOf('H') >= 0 && solo + s.swap * 0.25 >= d.tricks * d.ai.hoss && n >= Math.ceil(d.hand * 0.5))
+    if (opts.indexOf('H') >= 0 && solo + d.swap * 0.25 >= d.tricks * d.ai.hoss && n >= Math.ceil(d.hand * 0.5))
       return { bid: 'H', suit, reason: `${desc}. With two cards from your partner you can take every trick, so go hoss.` };
     const partnerHigh = g.high && team(g.high.seat) === team(seat);
     if (partnerHigh && val <= bidNum(g, g.high.value) + 1)
       return { bid: 'pass', suit, reason: `Your partner already has the bid, and your hand (${desc}) doesn't add enough to raise it.` };
     const hi = g.high ? bidNum(g, g.high.value) : d.minBid - 1;
     const possible = opts.filter((v) => typeof v === 'number' && v <= val);
-    const dealerStuck = seat === g.dealer && !g.high && s.allPass === 'stuck';
+    const dealerStuck = seat === g.dealer && !g.high;
     if (!possible.length) {
       if (dealerStuck) return { bid: 'pass', suit, reason: `Everyone passed. If you pass too you're stuck playing ${d.stuckBid}, which is cheaper than bidding ${d.minBid}.` };
       const v = g.high ? hi + 1 : d.minBid;
@@ -787,22 +715,19 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     const bid = possible[possible.length - 1];
     return { bid, suit, reason: `${playedOut}, and makes ${bid} ${pct(bid)} of the time${bid + 1 <= d.tricks ? ` (${bid + 1}: ${pct(bid + 1)})` : ''}. So ${bid} is the bid.` };
   }
-  let PARTNER = 0.28, SAFETY = 0;
-  function tune(p, sf) { PARTNER = p; SAFETY = sf; }
-  const team_ = team;
 
   function aiTrump(g, seat) {
     const hand = g.hands[seat];
     const sim = bidSim(g, seat), top = sim.suits[0], next = sim.suits[1];
-    const n = trumpCount(hand, top.suit, g.s);
-    const bp = bowerPhrase(hand, top.suit, g.s);
+    const n = trumpCount(hand, top.suit);
+    const bp = bowerPhrase(hand, top.suit);
     return { suit: top.suit, reason: `${NAME[top.suit]} gives you ${n} trumps${bp ? ', counting ' + bp : ''}. Played out ${sim.deals} times, your team takes about ${top.mean.toFixed(1)} tricks with it, the most of any suit (next: ${NAME[next.suit].toLowerCase()}, ${next.mean.toFixed(1)}).` };
   }
 
   function keepValue(c, g, hand) {
-    const s = g.s, trump = g.trump;
-    if (isTrump(c, trump, s)) return 1000 + selfPower(c, trump, s);
-    const len = hand.filter((x) => effSuit(x, trump, s) === c.s).length;
+    const trump = g.trump;
+    if (isTrump(c, trump)) return 1000 + selfPower(c, trump);
+    const len = hand.filter((x) => effSuit(x, trump) === c.s).length;
     if (c.r === 'A') return 500 + len;
     return RV[c.r] * 10 + len * 6;
   }
@@ -822,11 +747,11 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
 
   function aiGive(g, seat) {
     const hand = g.hands[seat].slice().sort((a, b) => {
-      const va = isTrump(a, g.trump, g.s) ? 1000 + selfPower(a, g.trump, g.s) : (a.r === 'A' ? 500 : RV[a.r]);
-      const vb = isTrump(b, g.trump, g.s) ? 1000 + selfPower(b, g.trump, g.s) : (b.r === 'A' ? 500 : RV[b.r]);
+      const va = isTrump(a, g.trump) ? 1000 + selfPower(a, g.trump) : (a.r === 'A' ? 500 : RV[a.r]);
+      const vb = isTrump(b, g.trump) ? 1000 + selfPower(b, g.trump) : (b.r === 'A' ? 500 : RV[b.r]);
       return vb - va;
     });
-    const n = Math.min(g.s.swap, hand.length);
+    const n = Math.min(g.d.swap, hand.length);
     const cards = hand.slice(0, n);
     return { ids: cards.map((c) => c.id), reason: `Send your best trumps and aces (${cards.map((x) => lbl(g, x)).join(' ')}) so your partner can take every trick.` };
   }
@@ -835,40 +760,40 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     // cheapest card to give up: non-trump low ranks first, from shorter suits
     const h = cards;
     return cards.slice().sort((a, b) => {
-      const ta = isTrump(a, g.trump, g.s) ? 1 : 0, tb = isTrump(b, g.trump, g.s) ? 1 : 0;
+      const ta = isTrump(a, g.trump) ? 1 : 0, tb = isTrump(b, g.trump) ? 1 : 0;
       if (ta !== tb) return ta - tb;
-      return selfPower(a, g.trump, g.s) - selfPower(b, g.trump, g.s) || a.id - b.id;
+      return selfPower(a, g.trump) - selfPower(b, g.trump) || a.id - b.id;
     })[0];
   }
 
   function aiPlay(g, seat) {
-    const L = legal(g, seat), s = g.s, trump = g.trump;
+    const L = legal(g, seat), trump = g.trump;
     const pool = unseen(g, seat);
     const tOut = trumpOut(g, seat, pool);
     const myTeam = team(seat), bidSide = team(g.bidder) === myTeam;
     const opps = oppSeats(g, seat);
     if (L.length === 1) {
       const c0 = L[0], ld = ledSuit(g);
-      if (ld && s.bowers && c0.r === 'J' && c0.s === MATE[trump] && ld === trump) return { card: c0, reason: `Trump was led and your only trump is ${lbl(g, c0)}. The left bar counts as trump, so you have to play it.` };
+      if (ld && c0.r === 'J' && c0.s === MATE[trump] && ld === trump) return { card: c0, reason: `Trump was led and your only trump is ${lbl(g, c0)}. The left bar counts as trump, so you have to play it.` };
       return { card: c0, reason: `This is your only legal card (${lbl(g, c0)}).` };
     }
     if (!g.trick.length) {
       // leading
-      const trumps = L.filter((c) => isTrump(c, trump, s));
-      const bossTrump = trumps.filter((c) => higherOut(g, seat, c, pool) === 0).sort((a, b) => selfPower(b, trump, s) - selfPower(a, trump, s));
+      const trumps = L.filter((c) => isTrump(c, trump));
+      const bossTrump = trumps.filter((c) => higherOut(g, seat, c, pool) === 0).sort((a, b) => selfPower(b, trump) - selfPower(a, trump));
       const oppsHaveTrump = tOut > 0 && opps.some((o) => !g.voids[o][trump]);
       if (bidSide && oppsHaveTrump && bossTrump.length)
         return { card: bossTrump[0], reason: `Lead ${lbl(g, bossTrump[0])}: nothing left can beat it, and it pulls trump out of the other team's hands.` };
-      const sideBoss = L.filter((c) => !isTrump(c, trump, s) && higherOut(g, seat, c, pool) === 0 && !(oppsHaveTrump && opps.some((o) => g.voids[o][c.s])));
+      const sideBoss = L.filter((c) => !isTrump(c, trump) && higherOut(g, seat, c, pool) === 0 && !(oppsHaveTrump && opps.some((o) => g.voids[o][c.s])));
       if (sideBoss.length) {
-        const c = sideBoss.sort((a, b) => selfPower(b, trump, s) - selfPower(a, trump, s))[0];
+        const c = sideBoss.sort((a, b) => selfPower(b, trump) - selfPower(a, trump))[0];
         return { card: c, reason: `Lead ${lbl(g, c)}: it's the highest card left in ${NAME[c.s].toLowerCase()}, so it should win.` };
       }
       if (bidSide && oppsHaveTrump && trumps.length >= 3) {
         const c = trumps[trumps.length - 1];
         return { card: c, reason: `Lead a low trump (${lbl(g, c)}) to draw out the other team's trumps while you still hold more.` };
       }
-      const side = L.filter((c) => !isTrump(c, trump, s));
+      const side = L.filter((c) => !isTrump(c, trump));
       if (side.length) {
         // low card from longest side suit
         const cnt = {}; side.forEach((c) => (cnt[c.s] = (cnt[c.s] || 0) + 1));
@@ -881,13 +806,13 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     // following
     const led = ledSuit(g);
     const win = currentWinner(g);
-    const winP = power(win.card, trump, led, s);
+    const winP = power(win.card, trump, led);
     const lastToPlay = g.trick.length === activeCount(g) - 1;
     const partnerWinning = team(win.seat) === myTeam;
-    const winners = L.filter((c) => power(c, trump, led, s) > winP).sort((a, b) => power(a, trump, led, s) - power(b, trump, led, s));
-    const following = effSuit(L[0], trump, s) === led;
+    const winners = L.filter((c) => power(c, trump, led) > winP).sort((a, b) => power(a, trump, led) - power(b, trump, led));
+    const following = effSuit(L[0], trump) === led;
     if (partnerWinning) {
-      const safe = lastToPlay || higherOut(g, seat, win.card, pool) === 0 && !(win.card && !isTrump(win.card, trump, s) && tOut > 0 && opps.some((o) => g.played && g.trick.every((t) => t.seat !== o) && g.voids[o][led]));
+      const safe = lastToPlay || higherOut(g, seat, win.card, pool) === 0 && !(win.card && !isTrump(win.card, trump) && tOut > 0 && opps.some((o) => g.played && g.trick.every((t) => t.seat !== o) && g.voids[o][led]));
       if (safe || !winners.length) {
         const c = lowest(L, g);
         return { card: c, reason: following ? `Your partner is winning this trick, so play low (${lbl(g, c)}).` : `Your partner is winning, so throw off a low card (${lbl(g, c)}) instead of wasting a trump.` };
@@ -897,9 +822,9 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       let c = winners[0];
       if (!lastToPlay) {
         const boss = winners.filter((x) => higherOut(g, seat, x, pool) === 0);
-        if (boss.length && !isTrump(boss[0], trump, s) || (boss.length && isTrump(boss[0], trump, s) && following)) c = boss[0];
+        if (boss.length && !isTrump(boss[0], trump) || (boss.length && isTrump(boss[0], trump) && following)) c = boss[0];
       }
-      const ruff = isTrump(c, trump, s) && led !== trump;
+      const ruff = isTrump(c, trump) && led !== trump;
       return { card: c, reason: ruff ? `You're out of ${NAME[led].toLowerCase()}, so trump it with ${lbl(g, c)} and take the trick.` : lastToPlay ? `You play last, so ${lbl(g, c)} is the cheapest card that wins.` : `Play ${lbl(g, c)} to take the lead in this trick${higherOut(g, seat, c, pool) === 0 ? '; nothing left can beat it' : ''}.` };
     }
     const c = lowest(L, g);
@@ -907,10 +832,9 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   }
 
 
-  /* ---------------- difficulty ---------------- */
-  // easy: often plays a random legal card and misjudges bids
-  // normal: the heuristic player above
-  // hard: tries each legal card against sampled deals of the unseen cards and plays the best on average
+  /* ---------------- play-outs ---------------- */
+  // normal: the rule-based player above
+  // strong: tries each legal card against sampled deals of the unseen cards and plays the best on average
   function clone(g) { return JSON.parse(JSON.stringify(g)); }
 
   function determinize(g, seat) {
@@ -919,7 +843,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     const others = [0, 1, 2, 3].filter((p) => p !== seat && p !== g.sitOut);
     const need = {}; others.forEach((p) => (need[p] = g.hands[p].length));
-    const fits = (c, p) => !g.voids[p][effSuit(c, g.trump, g.s)];
+    const fits = (c, p) => !g.voids[p][effSuit(c, g.trump)];
     const hands = {}; others.forEach((p) => (hands[p] = []));
     const rest = [];
     // place cards that only some players can hold first
@@ -1001,31 +925,17 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     return res.map((x) => ({ tricks: x.tricks / n, made: x.made / n }));
   }
 
+  // two levels: 'normal' plays the simple rules above; 'strong' plays out likely deals before each card
   function aiPlayLevel(g, seat, level, budgetMs) {
-    if (level === 'easy') {
-      const L = legal(g, seat);
-      if (Math.random() < 0.45) { const c = L[Math.floor(Math.random() * L.length)]; return { card: c, reason: 'A casual player’s pick.' }; }
-      return aiPlay(g, seat);
-    }
-    if (level === 'hard') return aiPlayHard(g, seat, budgetMs);
-    return aiPlay(g, seat);
+    return level === 'strong' ? aiPlayHard(g, seat, budgetMs) : aiPlay(g, seat);
   }
-
-  function aiBidLevel(g, seat, level) {
-    if (level !== 'easy') return aiBid(g, seat);
-    // an easy player misjudges how safe a bid is
-    MAKE_JITTER = (Math.random() - 0.5) * 0.4;
-    try { return aiBid(g, seat); } finally { MAKE_JITTER = 0; }
-  }
-
 
   /* ---------------- shared driver: used by the browser and the server ---------------- */
   // Returns the next computer step for this game, or null when a person has to act.
   function pendingAuto(g, isHuman, levelOf, budget) {
     const lv = (p) => (levelOf ? levelOf(p) : 'normal');
     switch (g.phase) {
-      case 'bid': if (!isHuman(g.bidTurn)) return { ms: 650, run: () => { const p = g.bidTurn; placeBid(g, p, aiBidLevel(g, p, lv(p)).bid); } }; break;
-      case 'redeal': return { ms: 1600, run: () => redeal(g) };
+      case 'bid': if (!isHuman(g.bidTurn)) return { ms: 650, run: () => { const p = g.bidTurn; placeBid(g, p, aiBid(g, p).bid); } }; break;
       case 'trump': if (!isHuman(g.bidder)) return { ms: 1100, run: () => declareTrump(g, aiTrump(g, g.bidder).suit) }; break;
       case 'give': if (!isHuman(g.sitOut)) return { ms: 950, run: () => giveCards(g, aiGive(g, g.sitOut).ids) }; break;
       case 'discard': if (!isHuman(g.bidder)) return { ms: 1250, run: () => { g.note = `${'{B}'} picked up the kitty and put ${needDiscard(g)} cards back down.`; discard(g, aiDiscard(g, g.bidder).ids); } }; break;
@@ -1049,13 +959,13 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     throw new Error('Unknown action');
   }
 
-  function hintFor(g, seat, level) {
+  function hintFor(g, seat) {
     try {
       if (g.phase === 'bid' && g.bidTurn === seat) { const r = aiBid(g, seat); return { bid: r.bid, reason: r.reason }; }
       if (g.phase === 'trump' && g.bidder === seat) { const r = aiTrump(g, seat); return { suit: r.suit, reason: r.reason }; }
       if (g.phase === 'give' && g.sitOut === seat) return aiGive(g, seat);
       if (g.phase === 'discard' && g.bidder === seat) return aiDiscard(g, seat);
-      if (g.phase === 'play' && g.turn === seat) { const r = level === 'hard' ? aiPlayHard(g, seat, 250) : aiPlay(g, seat); return { ids: [r.card.id], reason: r.reason }; }
+      if (g.phase === 'play' && g.turn === seat) { const r = aiPlay(g, seat); return { ids: [r.card.id], reason: r.reason }; }
     } catch (e) { return null; }
     return null;
   }
@@ -1066,7 +976,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     const r = (i) => (i == null ? i : (i - seat + 4) % 4);
     const rot = (arr) => [0, 1, 2, 3].map((i) => arr[(i + seat) % 4]);
     const v = {
-      phase: g.phase, s: g.s, d: g.d, scores: g.scores.slice(), tricks: (g.tricks || [0, 0]).slice(), handNo: g.handNo,
+      phase: g.phase, d: g.d, scores: g.scores.slice(), tricks: (g.tricks || [0, 0]).slice(), handNo: g.handNo,
       dealer: r(g.dealer), bidder: r(g.bidder), bidTurn: r(g.bidTurn), sitOut: r(g.sitOut), turn: r(g.turn),
       trump: g.trump, contract: g.contract, hawsey: g.hawsey, double: g.double, stuck: g.stuck, trickNo: g.trickNo,
       bids: rot(g.bids || [null, null, null, null]),
@@ -1085,26 +995,23 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     return v;
   }
 
-  const api = { compareCards, unseen, bidBreakdown, bidSim, makeChance, cardFeatures, SUITS, SYM, NAME, MATE, SEATS, RV, defaults, derive, newGame, startHand, bidOptions, placeBid, redeal, declareTrump, giveCards, discard, legal, playCard, collectTrick, nextHand, currentWinner, ledSuit, effSuit, isTrump, power, sortHand, needDiscard, team, label, lbl, aiBid, aiTrump, aiDiscard, aiGive, aiPlay, estTricks, activeCount, tune, bidNum, aiPlayLevel, aiBidLevel, clone, pendingAuto, humanAction, hintFor, viewFor };
+  const api = { compareCards, unseen, bidBreakdown, bidSim, makeChance, cardFeatures, SUITS, SYM, NAME, MATE, SEATS, RV, RULES, newGame, startHand, bidOptions, placeBid, declareTrump, giveCards, discard, legal, playCard, collectTrick, nextHand, currentWinner, ledSuit, effSuit, isTrump, power, sortHand, needDiscard, team, label, lbl, aiBid, aiTrump, aiDiscard, aiGive, aiPlay, estTricks, activeCount, bidNum, aiPlayLevel, clone, pendingAuto, humanAction, hintFor, viewFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HP = api;
 })(this);
 
 </script>
-<script>window.HP_STANDALONE = true;</script>
 <script>
-/* Hasenpfeffer client: table UI plus two controllers (solo in the browser, online through the server). */
+/* Hasenpfeffer client: the table, the solo controller and the learning screens. */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
   const ME = 0;
-  const STANDALONE = !!window.HP_STANDALONE; // single-file practice page: solo only, no server
   const COMPUTER_NAMES = ['You', 'Amos', 'Partner', 'Esther'];
   const UI = { v: null, sel: [], ctrl: null, shownResult: null };
 
   /* ---------- storage ---------- */
   function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function fetchKey(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-  function drop(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
   /* ---------- learning preferences: how the game helps you, kept apart from the game rules ---------- */
   const LEARN_DEFAULTS = {
@@ -1124,9 +1031,6 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       // carry over the older settings
       L = {};
       if (fetchKey('hp.tutorial') === true) L.tutorial = true;
-      const old = fetchKey('hp.settings') || {};
-      if (old.memory) L.askOften = old.memory;
-      if (old.focus) { L.askLeft = old.focus !== 'right'; L.askTrumps = old.focus === 'trumps' || old.focus === 'all'; L.askVoids = old.focus === 'all'; }
     }
     return Object.assign({}, LEARN_DEFAULTS, L);
   }
@@ -1135,7 +1039,8 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
 
   /* ---------- solo controller: the whole game runs in this browser ---------- */
   function SoloController() {
-    const self = { mode: 'solo', level: fetchKey('hp.level') || 'normal' };
+    // computer players: 'normal' (simple rules) or 'strong' (plays out likely deals before each card)
+    const self = { level: fetchKey('hp.level') === 'hard' ? 'strong' : fetchKey('hp.level') === 'strong' ? 'strong' : 'normal' };
     let tipOn = false, quiz = null, counting = false, quizTimer = null;
     let coach = null, coachTimer = null, bidGuess = null;
     let g = null, timer = null;
@@ -1186,8 +1091,8 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     /* ----- keep-count questions ----- */
     function askKinds() {
       const k = [];
-      if (g.s.bowers && L().askRight) k.push('right');
-      if (g.s.bowers && L().askLeft) k.push('left');
+      if (L().askRight) k.push('right');
+      if (L().askLeft) k.push('left');
       if (L().askTrumps) k.push('trumps');
       if (L().askVoids) k.push('void');
       return k;
@@ -1208,9 +1113,9 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       m.askedAt['q' + g.trickNo] = 1;
       quiz = q;
     }
-    const isRight = (c) => g.s.bowers && c.r === 'J' && c.s === g.trump;
-    const isLeft = (c) => g.s.bowers && c.r === 'J' && c.s === HP.MATE[g.trump];
-    const isTr = (c) => HP.isTrump(c, g.trump, g.s);
+    const isRight = (c) => c.r === 'J' && c.s === g.trump;
+    const isLeft = (c) => c.r === 'J' && c.s === HP.MATE[g.trump];
+    const isTr = (c) => HP.isTrump(c, g.trump);
     function countQ(kind) {
       const test = kind === 'right' ? isRight : kind === 'left' ? isLeft : isTr;
       const word = kind === 'right' ? 'right bars' : kind === 'left' ? 'left bars' : 'trumps';
@@ -1244,7 +1149,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     }
     function afterTrickQuestion() {
       const lt = g.lastTrick; if (!lt) return null;
-      const cards = lt.cards, led = HP.effSuit(cards[0].card, g.trump, g.s);
+      const cards = lt.cards, led = HP.effSuit(cards[0].card, g.trump);
       const r = cards.filter((x) => isRight(x.card)), l = cards.filter((x) => isLeft(x.card));
       const cut = led !== g.trump ? cards.filter((x) => isTr(x.card)) : [];
       const opts = [];
@@ -1256,8 +1161,8 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     }
     function leadQuestion() {
       const hand = g.hands[ME], opts = [];
-      if (g.s.bowers && hand.some((c) => isTr(c) && !isRight(c))) opts.push(Object.assign(countQ('right'), { text: 'Your lead. Before you play: how many right bars are still out?' }));
-      if (g.s.bowers && hand.some((c) => isTr(c) && !isRight(c) && !isLeft(c))) opts.push(Object.assign(countQ('left'), { text: 'Your lead. Before you play: how many left bars are still out?' }));
+      if (hand.some((c) => isTr(c) && !isRight(c))) opts.push(Object.assign(countQ('right'), { text: 'Your lead. Before you play: how many right bars are still out?' }));
+      if (hand.some((c) => isTr(c) && !isRight(c) && !isLeft(c))) opts.push(Object.assign(countQ('left'), { text: 'Your lead. Before you play: how many left bars are still out?' }));
       if (hand.some(isTr)) opts.push(Object.assign(countQ('trumps'), { text: 'Your lead. How many trumps are still out?' }));
       // a side suit you could lead: who has shown they're out of it?
       const side = HP.SUITS.filter((su) => su !== g.trump && hand.some((c) => !isTr(c) && c.s === su));
@@ -1281,7 +1186,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       return { r, l, text: `${r}-${l}`, say: `${WORD[r]}-${WORD[l]}` };
     }
     function countPhrase() {
-      const parts = [], cr = g.s.bowers && L().callRight, cl = g.s.bowers && L().callLeft;
+      const parts = [], cr = L().callRight, cl = L().callLeft;
       if (cr && cl) { const b = barsPair(); parts.push(`Bars: ${b.text} (say “${b.say}”)`); }
       else if (cr) { const r = countQ('right').answer; parts.push(`Right bars: ${r} (say “${WORD[r]}”)`); }
       else if (cl) { const l = countQ('left').answer; parts.push(`Left bars: ${l} (say “${WORD[l]}”)`); }
@@ -1295,7 +1200,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       if (g.phase === 'play' && g.trickNo === 0 && !g.trick.length) {
         if (!phrase) return null;
         const mr = g.hands[ME].filter(isRight).length, ml = g.hands[ME].filter(isLeft).length;
-        return `Trump is ${HP.NAME[g.trump].toLowerCase()}.` + (g.s.bowers && (L().callRight || L().callLeft) ? ` You hold ${mr} right and ${ml} left.` : '') + ` ${phrase}`;
+        return `Trump is ${HP.NAME[g.trump].toLowerCase()}.` + ((L().callRight || L().callLeft) ? ` You hold ${mr} right and ${ml} left.` : '') + ` ${phrase}`;
       }
       if (g.phase === 'trickDone' && g.lastTrick) {
         const cards = g.lastTrick.cards, fell = [];
@@ -1305,7 +1210,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
           // your own bars were taken off when trump was called, so they don't change the count
           fell.push(x.seat === ME ? `You played your ${kind} bar (already counted)` : `${who(x.seat)} played a ${kind} bar`);
         });
-        const led = HP.effSuit(cards[0].card, g.trump, g.s);
+        const led = HP.effSuit(cards[0].card, g.trump);
         const cut = led !== g.trump ? cards.filter((x) => isTr(x.card) && x.seat !== ME) : [];
         if (cut.length && L().callTrumps) fell.push(`${who(cut[0].seat)} trumped in`);
         if (L().callVoids && led !== g.trump) cards.forEach((x) => { const at = g.voidAt && g.voidAt[x.seat][led]; if (x.seat !== ME && at && at.trick === g.trickNo - 1) fell.push(`${who(x.seat)} is out of ${HP.NAME[led].toLowerCase()} now`); });
@@ -1323,8 +1228,8 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       counting = true;
       // count what you're practicing: questions or call-outs
       const want = (k) => askKinds().indexOf(k) >= 0 || (k === 'right' ? L().callRight : k === 'left' ? L().callLeft : k === 'trumps' ? L().callTrumps : L().callVoids);
-      let kinds = ['right', 'left', 'trumps'].filter((k) => (k === 'trumps' || g.s.bowers) && want(k));
-      if (!kinds.length) kinds = g.s.bowers ? ['right', 'left'] : ['trumps'];
+      let kinds = ['right', 'left', 'trumps'].filter((k) => want(k));
+      if (!kinds.length) kinds = ['right', 'left'];
       const res = kinds.map((k) => { const q = countQ(k); return { kind: k, word: q.word, out: q.answer, trail: q.trail }; });
       if (want('void')) {
         const seats = [1, 2, 3].filter((p) => p !== g.sitOut);
@@ -1388,14 +1293,14 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       const led = HP.ledSuit(s), win = led && HP.currentWinner(s);
       const losers = {};
       if (win) {
-        const wp = HP.power(win.card, s.trump, led, s.s);
+        const wp = HP.power(win.card, s.trump, led);
         cands.forEach((c) => {
-          if (HP.power(c, s.trump, led, s.s) > wp) return;
-          const su = HP.effSuit(c, s.trump, s.s), own = HP.power(c, s.trump, su, s.s);
+          if (HP.power(c, s.trump, led) > wp) return;
+          const su = HP.effSuit(c, s.trump), own = HP.power(c, s.trump, su);
           if (!losers[su] || own < losers[su].p) losers[su] = { c, p: own };
         });
       }
-      const dominated = (c) => { const su = HP.effSuit(c, s.trump, s.s), lo = losers[su]; return lo && lo.c !== c && HP.power(c, s.trump, led, s.s) <= HP.power(win.card, s.trump, led, s.s); };
+      const dominated = (c) => { const su = HP.effSuit(c, s.trump), lo = losers[su]; return lo && lo.c !== c && HP.power(c, s.trump, led) <= HP.power(win.card, s.trump, led); };
       const all = cands;
       cands = cands.filter((c) => !dominated(c));
       const ours = HP.team(s.bidder) === HP.team(ME);
@@ -1403,7 +1308,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       const res = cands.length > 1 ? HP.compareCards(s, ME, cands.map((c) => c.id), ROUNDS) : cands.map(() => null);
       let bi = 0; if (cands.length > 1) res.forEach((x, i) => { if (score(x) > score(res[bi]) + 1e-9) bi = i; });
       // the card a dominated card should have been
-      const stand = (c) => (dominated(c) ? losers[HP.effSuit(c, s.trump, s.s)].c : c);
+      const stand = (c) => (dominated(c) ? losers[HP.effSuit(c, s.trump)].c : c);
       judged = { key, all, cands, res, bi, ours, score, stand, dominated };
       return judged;
     }
@@ -1466,7 +1371,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
         e.coach.bi = mi;
         // a higher card thrown on a trick you couldn't win: same result now, but it might have won later
         if (played.r !== mine.r && L().coach === 'strict') {
-          const ct = (c) => cardTxt(c, s), su = HP.NAME[HP.effSuit(mine, s.trump, s.s)].toLowerCase();
+          const ct = (c) => cardTxt(c, s), su = HP.NAME[HP.effSuit(mine, s.trump)].toLowerCase();
           return { mistake: true, kind: 'play', did: `You played ${ct(played)}.`, better: `Better: ${ct(mine)}.`,
             what: `You couldn't win this trick, so play your lowest ${su.replace(/s$/, '')}. ${ct(played)} might have taken a trick later.`,
             cost: 'A small thing this time: it made little difference over the likely deals.',
@@ -1479,12 +1384,12 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     function explainPlay(e, s, mine, best, rm, rb, ours) {
       const tr = s.trump, led = HP.ledSuit(s), win = HP.currentWinner(s);
       const ct = (c) => cardTxt(c, s);
-      const pw = (c) => HP.power(c, tr, led, s.s);
-      const lowerLeft = (c) => s.hands[ME].some((x) => x.id !== c.id && HP.effSuit(x, tr, s.s) === HP.effSuit(c, tr, s.s) && HP.power(x, tr, HP.effSuit(c, tr, s.s), s.s) < HP.power(c, tr, HP.effSuit(c, tr, s.s), s.s));
-      const later = (c) => (lowerLeft(c) ? ` They'll know once you play a lower ${HP.NAME[HP.effSuit(c, tr, s.s)].toLowerCase().replace(/s$/, '')} later.` : '');
+      const pw = (c) => HP.power(c, tr, led);
+      const lowerLeft = (c) => s.hands[ME].some((x) => x.id !== c.id && HP.effSuit(x, tr) === HP.effSuit(c, tr) && HP.power(x, tr, HP.effSuit(c, tr)) < HP.power(c, tr, HP.effSuit(c, tr)));
+      const later = (c) => (lowerLeft(c) ? ` They'll know once you play a lower ${HP.NAME[HP.effSuit(c, tr)].toLowerCase().replace(/s$/, '')} later.` : '');
       let what = '', notice = '';
       if (!led) {
-        const su = HP.effSuit(mine, tr, s.s);
+        const su = HP.effSuit(mine, tr);
         const opps = [1, 3].filter((p) => p !== s.sitOut && su !== tr && s.voids[p][su]);
         if (opps.length) {
           what = `${names[opps[0]]} already showed out of ${HP.NAME[su].toLowerCase()}, so this lead can be trumped.`;
@@ -1494,13 +1399,13 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
         const partnerWinning = win && HP.team(win.seat) === HP.team(ME);
         const pm = pw(mine), pb = pw(best), pwin = pw(win.card);
         if (partnerWinning && pm > pwin && pb <= pwin) {
-          const ruff = HP.isTrump(mine, tr, s.s) && led !== tr;
+          const ruff = HP.isTrump(mine, tr) && led !== tr;
           what = ruff ? 'Your partner was already winning this trick, and you trumped it.' : 'Your partner was already winning this trick, and you played over them.';
           notice = ruff ? 'Your partner will notice: everyone saw you trump a trick your side already had.' : 'Your partner will notice: everyone saw you beat your own partner’s card.';
         } else if (pm <= pwin && pb > pwin) {
           what = `You could have taken the lead in this trick with ${ct(best)}.`;
           notice = `Others can't be sure you held ${ct(best)}.${s.hands[ME].some((x) => x.id !== mine.id && x.s === best.s && x.r === best.r) ? ` They'll know once you play it.` : ''}`;
-        } else if (pm <= pwin && pb <= pwin && HP.power(mine, tr, HP.effSuit(mine, tr, s.s), s.s) > HP.power(best, tr, HP.effSuit(best, tr, s.s), s.s)) {
+        } else if (pm <= pwin && pb <= pwin && HP.power(mine, tr, HP.effSuit(mine, tr)) > HP.power(best, tr, HP.effSuit(best, tr))) {
           what = `You couldn't win this trick, so ${ct(mine)} was wasted. Save high cards for tricks you can take.`;
           notice = `Nobody can tell yet: they don't know what else you held.${later(mine)}`;
         } else if (pm > pwin && pb > pwin && pb < pm) {
@@ -1562,11 +1467,12 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       const a = HP.pendingAuto(g, isHuman, () => self.level, 300);
       if (a) timer = setTimeout(() => { a.run(); publish(); }, a.ms);
     }
-    self.start = function (settings, fresh) {
+    self.start = function (fresh) {
       clearTimeout(timer);
       const saved = fresh ? null : fetchKey('hp.game');
-      if (saved && saved.hands && saved.phase && saved.s) { g = saved; g.s = Object.assign(HP.defaults(), g.s); g.d = HP.derive(g.s); }
-      else { g = HP.newGame(settings || fetchKey('hp.settings') || {}); HP.startHand(g); }
+      // a game saved before the rules were fixed only carries on if it used the family's deck
+      if (saved && saved.hands && saved.phase && saved.phase !== 'redeal' && (!saved.s || (saved.s.deck || 'J4') === 'J4')) { g = saved; delete g.s; g.d = HP.RULES; }
+      else { g = HP.newGame(); HP.startHand(g); }
       quiz = null; tipOn = false; coach = null; bidGuess = null;
       publish();
     };
@@ -1580,7 +1486,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       if (a.type === 'play') {
         const snap = JSON.parse(JSON.stringify(g)); delete snap.log; delete snap.logHand; delete snap.mem;
         e.snap = snap;
-      } else { e.hand = g.hands[ME].slice(); e.trump = { s: g.s, trump: g.trump }; } // trump is for bar labels
+      } else { e.hand = g.hands[ME].slice(); e.trump = { trump: g.trump }; } // trump is for bar labels
       if (a.type === 'bid') e.lines = HP.bidBreakdown(g, ME);
       g.log.push(e);
       return e;
@@ -1595,10 +1501,10 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       startCoach(e);
       publish();
     };
-    self.newGame = function (settings, level) {
+    self.setLevel = function (level) { self.level = level; store('hp.level', level); publish(); };
+    self.newGame = function (level) {
       if (level) { self.level = level; store('hp.level', level); }
-      store('hp.settings', settings);
-      self.start(settings, true);
+      self.start(true);
     };
     self.leave = function () { clearTimeout(timer); };
     // the hand just finished: what Tip would have done differently, and what it cost
@@ -1670,65 +1576,11 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   }
   function cardTxt(c, g) {
     let tag = '';
-    if (g && g.s && g.s.bowers && g.trump && c.r === 'J') tag = c.s === g.trump ? ' (right bar)' : c.s === HP.MATE[g.trump] ? ' (left bar)' : '';
+    if (g && g.trump && c.r === 'J') tag = c.s === g.trump ? ' (right bar)' : c.s === HP.MATE[g.trump] ? ' (left bar)' : '';
     return `<span class="cn${c.s === 'H' || c.s === 'D' ? ' red' : ''}">${c.r}${HP.SYM[c.s]}</span>${tag}`;
   }
 
-  /* ---------- online controller: the server keeps the game ---------- */
-  function OnlineController(join) {
-    const self = { mode: 'online', level: 'normal', code: null };
-    let ws = null, closedByUs = false, retry = 0;
-    function url() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'; }
-    function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
-    function connect(first) {
-      ws = new WebSocket(url());
-      ws.onopen = () => {
-        retry = 0; setConn(true);
-        const saved = fetchKey('hp.online');
-        if (first && join) send(join);
-        else if (saved) send({ type: 'rejoin', code: saved.code, token: saved.token });
-      };
-      ws.onmessage = (e) => {
-        let m; try { m = JSON.parse(e.data); } catch (err) { return; }
-        if (m.type === 'joined') { self.code = m.code; store('hp.online', { code: m.code, token: m.token }); }
-        else if (m.type === 'waiting') showWaiting(m.code);
-        else if (m.type === 'state') { self.level = m.view.level; showApp(); render(m.view); }
-        else if (m.type === 'error') {
-          if (m.fatal) { drop('hp.online'); closedByUs = true; ws.close(); showLobby(m.msg); }
-          else flash(m.msg);
-        }
-      };
-      ws.onclose = () => {
-        if (closedByUs) return;
-        setConn(false);
-        retry++;
-        setTimeout(() => connect(false), Math.min(8000, 500 * retry));
-      };
-    }
-    self.start = function () { connect(!!join); };
-    self.act = (a) => send({ type: 'act', action: a });
-    self.newGame = (settings, level) => send({ type: 'settings', settings, level });
-    self.leave = function () { send({ type: 'leave' }); drop('hp.online'); closedByUs = true; try { ws.close(); } catch (e) {} };
-    return self;
-  }
-
-  /* ---------- screens ---------- */
-  function showOnly(id) { ['lobby', 'waiting', 'app'].forEach((x) => { $(x).hidden = x !== id; }); }
-  function showLobby(err) { showOnly('lobby'); $('lErr').textContent = err || ''; }
-  function showApp() { showOnly('app'); }
-  function showWaiting(code) {
-    showOnly('waiting');
-    $('wCode').textContent = code;
-    const link = location.origin + location.pathname + '?table=' + code;
-    $('wLink').textContent = link;
-    $('wCopy').onclick = () => {
-      const done = () => { $('wStatus').textContent = 'Link copied. Waiting for your partner…'; };
-      try { navigator.clipboard.writeText(link).then(done, () => {}); } catch (e) {}
-    };
-    $('wLeave').onclick = () => { UI.ctrl.leave(); showLobby(); };
-  }
-  function setConn(ok) { const c = $('conn'); c.hidden = ok; c.className = 'conn off'; c.textContent = 'Connection lost. Reconnecting…'; }
-  function flash(msg) { const c = $('conn'); c.hidden = false; c.className = 'conn off'; c.textContent = msg; setTimeout(() => { c.hidden = true; }, 3000); }
+  function showApp() { $('app').hidden = false; }
 
   /* ---------- helpers ---------- */
   const isRed = (s) => s === 'H' || s === 'D';
@@ -1745,7 +1597,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     return el;
   }
   function bowerTag(c, v) {
-    if (!v.trump || !v.s.bowers || c.r !== 'J') return null;
+    if (!v.trump || c.r !== 'J') return null;
     if (c.s === v.trump) return 'Right';
     if (c.s === HP.MATE[v.trump]) return 'Left';
     return null;
@@ -1771,7 +1623,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     $('themLbl').textContent = `${v.names[1]} & ${v.names[3]}`;
     $('sUs').textContent = v.scores[0];
     $('sThem').textContent = v.scores[1];
-    $('goal').textContent = `Game ${v.s.target}`;
+    $('goal').textContent = `Game ${d.target}`;
     const inPlay = ['play', 'trickDone', 'handOver', 'gameOver'].indexOf(v.phase) >= 0;
     $('kUs').textContent = inPlay ? `${v.tricks[0]} tricks` : ' ';
     $('kThem').textContent = inPlay ? `${v.tricks[1]} tricks` : ' ';
@@ -1784,7 +1636,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     tn.textContent = v.trump ? HP.NAME[v.trump] : 'Not called';
     tn.className = 'trumpname' + (v.trump ? '' : ' none');
 
-    let ct = `Hand ${v.handNo} · ${v.dealer === ME ? 'You deal' : nm(v, v.dealer) + ' deals'} · ${({ easy: 'Easy', normal: 'Normal', hard: 'Hard' })[v.level] || 'Normal'} computer players`;
+    let ct = `Hand ${v.handNo} · ${v.dealer === ME ? 'You deal' : nm(v, v.dealer) + ' deals'} · ${v.level === 'strong' ? 'Strong' : 'Normal'} computer players`;
     if (v.bidder != null) {
       const kind = v.double ? 'double hoss' : v.hawsey ? 'hoss' : v.stuck ? `stuck at ${v.contract}` : `bid ${v.contract}`;
       const need = v.hawsey ? `needs all ${d.tricks} tricks` : `needs ${v.contract} of ${d.tricks}`;
@@ -1794,7 +1646,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
 
     for (let p = 0; p < 4; p++) {
       const el = $('seat' + p);
-      const showBids = v.phase === 'bid' || v.phase === 'redeal';
+      const showBids = v.phase === 'bid';
       if (p === ME) {
         el.innerHTML = showBids && v.bids[ME] != null ? `<span class="bub${v.bids[ME] === 'pass' ? ' pass' : ''}">You: ${bidText(v.bids[ME])}</span>` : '';
         continue;
@@ -1845,7 +1697,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       case 'bid':
         if (v.bidTurn === ME) {
           const hi = v.high ? `${nm(v, v.high.seat)} ${v.high.seat === ME ? 'have' : 'has'} it at ${bidText(v.high.value)}.` : 'No bids yet.';
-          msg = `Your bid. ${hi}` + (v.dealer === ME && !v.high && v.s.allPass === 'stuck' ? ` If you pass, you're stuck at ${d.stuckBid}.` : '');
+          msg = `Your bid. ${hi}` + (v.dealer === ME && !v.high ? ` If you pass, you're stuck at ${d.stuckBid}.` : '');
           if (v.bidGuess && v.bidGuess.state === 'asking') {
             msg = `<span class="qlbl">Your guess</span> What would you bid? Pick one, then see what the tip says.`;
             ['pass'].concat(HP.bidOptions(v)).forEach((x) => button(bidText(x), 'guess', () => UI.ctrl.guessBid(x)));
@@ -1856,12 +1708,11 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
           ['pass'].concat(HP.bidOptions(v)).forEach((x) => button(bidText(x), x === 'pass' ? '' : 'primary', () => act({ type: 'bid', v: x }), h && h.bid === x));
         } else msg = `Bidding: ${nm(v, v.bidTurn)} is thinking…`;
         break;
-      case 'redeal': msg = 'Everyone passed. Throwing the hand in and dealing again.'; break;
       case 'trump':
         if (v.bidder === ME) {
-          msg = (v.stuck ? `Everyone passed, so you're stuck at ${v.contract}. ` : `You won the bid${v.hawsey ? '' : ' at ' + v.contract}. `) + 'Call trump.' + (d.kitty && v.s.kitty === 'after' ? ' Then you pick up the kitty.' : '');
+          msg = (v.stuck ? `Everyone passed, so you're stuck at ${v.contract}. ` : `You won the bid${v.hawsey ? '' : ' at ' + v.contract}. `) + 'Call trump. Then you pick up the kitty.';
           HP.SUITS.forEach((su) => {
-            const n = v.hands[ME].filter((c) => HP.effSuit(c, su, v.s) === su).length;
+            const n = v.hands[ME].filter((c) => HP.effSuit(c, su) === su).length;
             const b = button(`<span class="s ${isRed(su) ? 'red' : ''}">${HP.SYM[su]}</span> ${HP.NAME[su]} <small>${n}</small>`, '', () => act({ type: 'trump', suit: su }), h && h.suit === su);
             b.setAttribute('aria-label', `${HP.NAME[su]}, ${n} cards would be trump`);
           });
@@ -1869,10 +1720,10 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
         break;
       case 'give':
         if (v.sitOut === ME) {
-          const n = Math.min(v.s.swap, v.hands[ME].length);
+          const n = Math.min(d.swap, v.hands[ME].length);
           msg = `${nm(v, v.bidder)} went hoss in ${HP.NAME[v.trump].toLowerCase()}. Pick ${n} cards to pass across, then you sit out.`;
           button(`Pass ${n} cards (${UI.sel.length} picked)`, 'primary', () => { act({ type: 'give', ids: UI.sel.slice() }); }, false, UI.sel.length !== n);
-        } else msg = `${nm(v, v.sitOut)} is passing ${v.s.swap} cards to ${v.bidder === ME ? 'you' : nm(v, v.bidder)}.`;
+        } else msg = `${nm(v, v.sitOut)} is passing ${d.swap} cards to ${v.bidder === ME ? 'you' : nm(v, v.bidder)}.`;
         break;
       case 'discard':
         if (v.bidder === ME) {
@@ -1882,14 +1733,14 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
           if (v.received.length) parts.push(`${v.names[2] === 'Partner' ? "partner's" : esc(v.names[2]) + "'s"} ${v.received.length} cards`);
           msg = `You picked up ${parts.join(' and ')} (marked). Put ${n} cards down to get back to ${d.hand}. Keep whatever is best.`;
           button(`Put down ${n} (${UI.sel.length} picked)`, 'primary', () => { act({ type: 'discard', ids: UI.sel.slice() }); }, false, UI.sel.length !== n);
-        } else msg = `${nm(v, v.bidder)} is looking at the ${v.d.kitty && v.s.kitty !== 'aside' ? 'kitty' : 'cards from partner'}.`;
+        } else msg = `${nm(v, v.bidder)} is looking at the ${v.hawsey ? 'cards from partner' : 'kitty'}.`;
         break;
       case 'play':
         if (v.turn === ME) {
           const led = HP.ledSuit(v);
           if (!led) msg = v.trickNo === 0 ? 'You lead the first trick.' : 'Your lead.';
           else {
-            const can = v.hands[ME].some((c) => HP.effSuit(c, v.trump, v.s) === led);
+            const can = v.hands[ME].some((c) => HP.effSuit(c, v.trump) === led);
             msg = can ? `Your play. Follow ${HP.NAME[led].toLowerCase()}.` : `Your play. You're out of ${HP.NAME[led].toLowerCase()}, so you can trump or throw off anything.`;
           }
         } else msg = v.note && v.trickNo === 0 && !v.trick.length ? v.note : `${nm(v, v.turn)} to play…`;
@@ -1970,14 +1821,14 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     $('handCount').textContent = cards.length + ' cards';
     const bn = $('bowerNote');
     if (bn) {
-      const has = v.trump && v.s.bowers && cards.some((c) => bowerTag(c, v));
+      const has = v.trump && cards.some((c) => bowerTag(c, v));
       bn.hidden = !has;
       if (has) { const L = HP.MATE[v.trump]; bn.textContent = `Gold tags are bars. Right: jack of ${HP.NAME[v.trump].toLowerCase()}, the top card. Left: jack of ${HP.NAME[L].toLowerCase()}, second highest, and it counts as a trump.`; }
     }
     const legal = v.phase === 'play' && v.turn === ME && !v.quiz && !v.coach ? HP.legal(v, ME) : null;
     const legalIds = legal ? legal.map((c) => c.id) : null;
     const selecting = !v.quiz && !v.coach && ((v.phase === 'discard' && v.bidder === ME) || (v.phase === 'give' && v.sitOut === ME));
-    const need = v.phase === 'discard' ? cards.length - v.d.hand : Math.min(v.s.swap, cards.length);
+    const need = v.phase === 'discard' ? cards.length - v.d.hand : Math.min(v.d.swap, cards.length);
     const sugg = v.hint && v.hint.ids ? v.hint.ids : [];
     cards.forEach((c) => {
       let tag = bowerTag(c, v), tagClass = tag ? 'bow' : '';
@@ -2032,14 +1883,14 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
         <span>You &amp; ${esc(v.names[2] === 'Partner' ? 'partner' : v.names[2])}</span><span class="v">${r.tricks[0]}</span><span class="v">${sign(r.pts[0])}</span>
         <span>${esc(v.names[1])} &amp; ${esc(v.names[3])}</span><span class="v">${r.tricks[1]}</span><span class="v">${sign(r.pts[1])}</span>
       </div>
-      <p class="verdict">Score: ${v.scores[0]} to ${v.scores[1]}${over ? '' : ` · game is ${v.s.target}`}</p>
+      <p class="verdict">Score: ${v.scores[0]} to ${v.scores[1]}${over ? '' : ` · game is ${v.d.target}`}</p>
       ${memLine(v)}
-      ${over && v.scores[0] >= v.s.target && v.scores[1] >= v.s.target ? '<p>Both teams reached the target on the same hand, so the bidding team wins.</p>' : ''}
+      ${over && v.scores[0] >= v.d.target && v.scores[1] >= v.d.target ? '<p>Both teams reached the target on the same hand, so the bidding team wins.</p>' : ''}
       <div class="row">${UI.ctrl.review ? '<button class="abtn" id="bReview">Review my hand</button>' : ''}<button class="abtn primary" id="bNext">${over ? 'New game' : 'Deal next hand'}</button></div>`, 'result');
     if ($('bReview')) $('bReview').onclick = () => showReview(v);
     $('bNext').onclick = () => {
       closeSheet();
-      if (over) UI.ctrl.newGame(v.s, v.level); else act({ type: 'next' });
+      if (over) UI.ctrl.newGame(v.level); else act({ type: 'next' });
     };
   }
 
@@ -2080,82 +1931,74 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     return coachTxt + (m.asked || m.peeks || m.tips ? `<p class="memline"><b>Keeping count:</b> ${parts.join(', ')}${trend}</p>` : '');
   }
 
-  function rulesHtml(s) {
-    const d = HP.derive(s);
-    const down = d.ranks.slice().reverse();
-    const nDecks = ['', 'One', 'Two', 'Three', 'Four'][d.copies] || String(d.copies);
-    const copiesWord = ['', 'one', 'two', 'three', 'four'][d.copies] || String(d.copies);
-    const deck = `${nDecks} decks of ${d.ranks[0] === 'J' ? 'jack' : d.ranks[0]} through ace, ${d.ranks.length * 4 * d.copies} cards`;
-    const kit = !d.kitty ? 'No kitty: every card is dealt.' : s.kitty === 'after' ? `The high bidder calls trump first, then picks up the ${d.kitty}-card kitty and puts any ${d.kitty} cards back down.` : s.kitty === 'before' ? `The high bidder picks up the ${d.kitty}-card kitty, then calls trump and puts any ${d.kitty} cards back down.` : `The ${d.kitty} leftover cards are set aside and nobody uses them.`;
-    const trumpOrder = s.bowers ? ['right bar', 'left bar'].concat(down.filter((r) => r !== 'J')).join(', ') : down.join(', ');
-    const hf = (x) => (s.hossFail === 'half' ? x / 2 : x);
-    const W = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
-    const c = d.copies, nTr = c * (s.bowers ? d.ranks.length + 1 : d.ranks.length);
+  function rulesHtml() {
+    const d = HP.RULES;
     return `
       <h2>Help</h2>
       <h3>Keeping count</h3>
       <ul>
         <li><b>Track what's still out, not what was played.</b> You only hold one number: the total, minus yours, minus each one that falls. You never have to remember which cards went by.</li>
-        ${s.bowers ? `<li><b>Say the bars as a pair, rights then lefts.</b> Start at “${W[c]}-${W[c]}”. Holding a right bar? Now it's “${W[c - 1]}-${W[c]}”. A left bar falls: “${W[c - 1]}-${W[c - 1]}”. One short phrase is easier to hold than two numbers.</li>
+        <li><b>Say the bars as a pair, rights then lefts.</b> Start at “four-four”. Holding a right bar? Now it's “three-four”. A left bar falls: “three-three”. One short phrase is easier to hold than two numbers.</li>
         <li><b>Say it under your breath every time a bar falls.</b> Saying it sticks far better than seeing it.</li>
-        <li><b>Only watch for jacks.</b> The bars are the jack of trump and the jack of the same color. When a trick lands, look for a jack, then check its color. One second a trick.</li>` : ''}
-        <li><b>Set your number once, when trump is called.</b> Count your own${s.bowers ? ' bars' : ' trumps'} and take them off. Your own cards you can always look at, so after that only the table matters.</li>
-        ${s.bowers ? `<li><b>Not every bar gets played.</b> On a hoss, the partner who sits out keeps their cards, so a bar in that hand never shows up.${d.kitty && s.kitty === 'aside' ? ' With the kitty set aside, a bar can sit there too.' : ''} If the count is stuck late in the hand, that's usually why.</li>` : ''}
-        <li><b>Trumps:</b> there are ${nTr}. Count them down the same way once the bars feel easy.</li>
+        <li><b>Only watch for jacks.</b> The bars are the jack of trump and the jack of the same color. When a trick lands, look for a jack, then check its color. One second a trick.</li>
+        <li><b>Set your number once, when trump is called.</b> Count your own bars and take them off. Your own cards you can always look at, so after that only the table matters.</li>
+        <li><b>Not every bar gets played.</b> On a hoss, the partner who sits out keeps their cards, so a bar in that hand never shows up. If the count is stuck late in the hand, that's usually why.</li>
+        <li><b>Trumps:</b> there are 20 (four each of the right bar, left bar, ace, king and queen). Count them down the same way once the bars feel easy.</li>
         <li><b>Who's out of a suit:</b> when someone can't follow suit, they're out of it and can trump your aces in it.</li>
         <li><b>Practice in steps.</b> Play a few hands with Tutorial on and say each count back. Then turn it off and use Count to check yourself. Then rely on the questions alone. When the bars feel easy, add trumps under <b>Learn</b>.</li>
       </ul>
       <h3>Tip, Count and Tutorial</h3>
       <ul>
-        <li><b>Tip</b> marks the bid, suit or card it would pick, with a one-line reason. It plays like the Normal computer, so it's sensible, not perfect.</li>
+        <li><b>Tip</b> marks the bid, suit or card it would pick, with a reason.</li>
         <li><b>Count</b> shows what's still out and how the count got there. The game waits while it's open.</li>
         <li><b>Tutorial</b> shows the tip for every choice and calls out the count when trump is called and whenever a bar falls, for you to say back. Turning it on or off doesn't restart your game.</li>
         <li>The game also asks you now and then. Under <b>Learn</b> you choose what it asks about and how often.</li>
-        <li><b>The coach</b> checks each choice right after you make it. If it wasn't the best, it says what was better, why, what it cost, and whether your partner or the others would notice. For card plays it plays out 80 likely deals of the cards you can't see, using the Normal computer's play, so it's a strong estimate rather than a proof.</li>
-        <li><b>Bid practice:</b> on a bid, Tip asks for your bid first. Then it shows what playing your hand out says: about how many tricks your team takes with each suit as trump, and how often you'd make each bid. It bids the highest number your team makes about ${d.ai.make ? Math.round(d.ai.make * 100) : 75}% of the time; in testing, bidding more cautiously than that lost points.</li>
+        <li><b>The coach</b> checks each choice right after you make it. If it wasn't the best, it says what was better and why, and whether your partner or the others would notice. For card plays it plays out likely deals of the cards you can't see, so it's a strong estimate rather than a proof.</li>
+        <li><b>Bid practice:</b> on a bid, Tip asks for your bid first. Then it shows what playing your hand out says: about how many tricks your team takes with each suit as trump, and how often you'd make each bid. It bids the highest number your team makes about ${Math.round(d.ai.make * 100)}% of the time; in testing, bidding more cautiously than that lost points.</li>
         <li><b>Learn</b> (top of the screen) sets all of this. Changes there don't restart your game.</li>
+        <li><b>Game</b> (top of the screen) picks the computer players and starts a new game.</li>
       </ul>
       <h2 class="sub">How Hasenpfeffer works</h2>
-      <p>You and your partner (across from you) play against the two players beside you. This screen follows your current settings.</p>
+      <p>You and your partner (across from you) play against the two players beside you.</p>
       <h3>The deal</h3>
-      <ul><li>${deck}. Everyone gets ${d.hand} cards${d.kitty ? `, and ${d.kitty} go face down as the kitty` : ''}.</li></ul>
+      <ul><li>Four decks of jack through ace, 64 cards. Everyone gets ${d.hand} cards, and ${d.kitty} go face down as the kitty.</li></ul>
       <h3>Bidding</h3>
       <ul>
         <li>One time around, starting left of the dealer. The dealer bids last. Each bid has to beat the last one.</li>
         <li>A bid is how many tricks your team will take: ${d.minBid} to ${d.cap}.</li>
-        <li><b>Hoss</b> (also called hawsey) beats any number. You play alone for all ${d.tricks} tricks. ${s.swap ? `Your partner passes you ${s.swap} card${s.swap === 1 ? '' : 's'}, you put ${s.swap} down, and partner sits out.` : 'Partner sits out.'}</li>
-        ${s.doubleHoss ? '<li><b>Double hoss</b> beats a hoss. You play alone for every trick with no cards from partner.</li>' : ''}
-        <li>${s.allPass === 'stuck' ? `If everyone passes, the dealer is stuck at ${d.stuckBid}.` : 'If everyone passes, the hand is thrown in and the next player deals.'}</li>
+        <li><b>Hoss</b> (also called hawsey) beats any number. You play alone for all ${d.tricks} tricks. Your partner passes you ${d.swap} cards, you put ${d.swap} down, and partner sits out.</li>
+        <li><b>Double hoss</b> beats a hoss. You play alone for every trick with no cards from partner.</li>
+        <li>If everyone passes, the dealer is stuck at ${d.stuckBid}.</li>
       </ul>
       <h3>Kitty and trump</h3>
-      <ul><li>${kit}</li></ul>
+      <ul><li>The high bidder calls trump first, then picks up the ${d.kitty}-card kitty and puts any ${d.kitty} cards back down.</li></ul>
       <h3>Card order</h3>
       <ul>
-        <li>Trump, high to low: ${trumpOrder}.</li>
-        <li>Other suits: ${down.join(', ')}.</li>
-        <li>There are ${copiesWord} of every card. When copies of the same card land on the same trick, the one played first wins.</li>
+        <li>Trump, high to low: right bar, left bar, ace, king, queen.</li>
+        <li>Other suits: ace, king, queen, jack.</li>
+        <li>There are four of every card. When copies of the same card land on the same trick, the one played first wins.</li>
       </ul>
-      ${s.bowers ? `<h3>The bars (the Right and Left tags)</h3>
+      <h3>The bars (the Right and Left tags)</h3>
       <ul>
         <li><b>Right bar:</b> the jack of the trump suit. It's the highest card in the game.</li>
         <li><b>Left bar:</b> the other jack of the same color. If hearts are trump, it's the jack of diamonds. It ranks second, right under the right bar.</li>
         <li>The left bar stops belonging to its printed suit and counts as a trump. Play it when trump is led, and don't use it to follow its printed suit.</li>
-        <li>With ${nDecks.toLowerCase()} decks there are ${copiesWord} right bars and ${copiesWord} left bars. If copies of the same bar land on the same trick, the one played first wins.</li>
+        <li>With four decks there are four right bars and four left bars. If copies of the same bar land on the same trick, the one played first wins.</li>
         <li>Once trump is called, the game marks these jacks with a gold Right or Left tag.</li>
         <li>In regular euchre the bars are called bowers.</li>
-      </ul>` : ''}
+      </ul>
       <h3>Play</h3>
       <ul>
-        <li>${s.firstLead === 'bidder' ? 'The high bidder leads the first trick.' : 'The player left of the dealer leads the first trick.'} The winner of each trick leads the next.</li>
+        <li>The high bidder leads the first trick. The winner of each trick leads the next.</li>
         <li>Follow the suit that was led if you can. If you can't, play anything, trump included.</li>
       </ul>
       <h3>Scoring</h3>
       <ul>
         <li>One point per trick. If the bidding team makes its bid, it scores the tricks it took.</li>
         <li>If it falls short, it goes in the hole by the amount of the bid.</li>
-        <li>${s.defendersScore ? 'The other team always scores one point for each trick it took.' : 'The other team scores nothing.'}</li>
-        <li>Hoss: +${d.hoss} if you take every trick, −${hf(d.hoss)} if you don't.${s.doubleHoss ? ` Double hoss: +${d.dhoss} or −${hf(d.dhoss)}.` : ''}</li>
-        <li>First team to ${s.target} wins. If both get there on the same hand, the bidding team wins.</li>
+        <li>The other team always scores one point for each trick it took.</li>
+        <li>Hoss: +${d.hoss} if you take every trick, −${d.hoss} if you don't. Double hoss: +${d.dhoss} or −${d.dhoss}.</li>
+        <li>First team to ${d.target} wins. If both get there on the same hand, the bidding team wins.</li>
       </ul>
       <div class="row"><button class="abtn primary" id="bClose">Back to the game</button></div>`;
   }
@@ -2191,44 +2034,24 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   }
   $('bLearn').onclick = openLearn;
 
-  function openHelp() { openSheet(rulesHtml(UI.v.s), 'rules'); $('bClose').onclick = closeSheet; }
+  function openHelp() { openSheet(rulesHtml(), 'rules'); $('bClose').onclick = closeSheet; }
   $('bRules').onclick = openHelp;
 
-  const FIELDS = [
-    ['level', 'Computer players', [['normal', 'Normal'], ['easy', 'Easy: careless, often plays a random card'], ['hard', 'Hard: plays out likely deals before each card']]],
-    ['deck', 'Deck', [['J4', '64 cards (jack to ace, four decks): 15 each, 4 in the kitty'], ['64', '64 cards (7 to ace, two decks): 15 each, 4 in the kitty'], ['48', '48 cards (9 to ace, two decks): 12 each, no kitty'], ['32', '32 cards (jack to ace, two decks): 8 each, no kitty']]],
-    ['kitty', 'Kitty', [['after', 'Bidder calls trump, then takes the kitty'], ['before', 'Bidder takes the kitty, then calls trump'], ['aside', 'Kitty is set aside, not used']], 'Only used with the 64-card decks.'],
-    ['bowers', 'Jacks', [['true', 'Bars: trump jack and same-color jack are top trumps'], ['false', 'No bars: jacks rank between queen and 10']]],
-    ['capBids', 'Highest number bid', [['true', 'Capped (stronger hands go hoss)'], ['false', 'Up to every trick']], '32 cards: up to 6, or 8. 48 cards: up to 8, or 12. 64 cards: up to 11, or 15.'],
-    ['doubleHoss', 'Double hoss', [['true', 'Allowed: alone, no cards from partner, double points'], ['false', 'Not allowed']]],
-    ['swap', 'Cards partner passes on a hoss', [['2', '2'], ['1', '1'], ['3', '3'], ['0', 'None']]],
-    ['hossFail', 'A failed hoss', [['full', 'Loses its full value'], ['half', 'Loses half its value']]],
-    ['allPass', 'If everyone passes', [['stuck', 'Dealer is stuck at the minimum bid'], ['redeal', 'Throw the hand in and deal again']]],
-    ['defendersScore', 'Other team', [['true', 'Scores a point per trick it takes'], ['false', 'Scores nothing']]],
-    ['firstLead', 'First lead', [['bidder', 'High bidder leads'], ['left', 'Player left of the dealer leads']]],
-    ['target', 'Game to', [['64', '64'], ['62', '62'], ['50', '50'], ['32', '32'], ['100', '100']]]
-  ];
+  // Game: which computer players, and a fresh start
   $('bSet').onclick = () => {
-    const s = Object.assign({}, UI.v.s, { level: UI.v.level || 'normal' });
-    const online = UI.ctrl.mode === 'online';
-    const html = `<h2>Settings</h2><p>Families play this a lot of ways. The defaults follow your table. Changing anything starts a new game${online ? ' for both of you' : ''}.</p>` +
-      FIELDS.map(([k, l, opts, note]) => `<div class="field"><label for="f_${k}">${l}</label><select id="f_${k}">${opts.map(([val, t]) => `<option value="${val}"${String(s[k]) === val ? ' selected' : ''}>${t}</option>`).join('')}</select>${note ? `<span class="note">${note}</span>` : ''}</div>`).join('') +
-      `<div class="row"><button class="abtn" id="bDef">Reset to defaults</button><button class="abtn" id="bCancel">Cancel</button><button class="abtn primary" id="bApply">Start new game</button></div>` +
-      (STANDALONE ? '' : `<h3>Table</h3><div class="row" style="justify-content:flex-start"><button class="abtn" id="bLeave">${online ? 'Leave this table' : 'Back to the start screen'}</button></div>${online ? `<p class="conn">Table code ${esc(UI.ctrl.code || '')}</p>` : ''}`);
-    openSheet(html, 'settings');
+    const lv = UI.v.level || 'normal';
+    const opt = (val, title, note) => `<label class="ck lvl"><input type="radio" name="lvl" value="${val}" ${lv === val ? 'checked' : ''}> <span><b>${title}</b><br><span class="note">${note}</span></span></label>`;
+    openSheet('<h2>Game</h2>' +
+      '<div class="field"><span class="glabel">Computer players</span>' +
+      opt('normal', 'Normal', 'Plays by simple rules, like a decent family player.') +
+      opt('strong', 'Strong', 'Plays out likely deals before every card, close to the best play. A little slower.') + '</div>' +
+      '<p class="note">The rules are your family\'s: four decks of jack to ace, 15 cards each, game to 64. Help has them all.</p>' +
+      '<div class="row"><button class="abtn" id="bCancel">Back to the game</button><button class="abtn primary" id="bApply">Start a new game</button></div>', 'settings');
+    const picked = () => { const r = $('sheet').querySelector('input[name="lvl"]:checked'); return r ? r.value : 'normal'; };
+    // switching level applies from the next card; it doesn't need a new game
+    $('sheet').querySelectorAll('input[name="lvl"]').forEach((el) => { el.onchange = () => UI.ctrl.setLevel(picked()); });
     $('bCancel').onclick = closeSheet;
-    $('bDef').onclick = () => { const dft = Object.assign(HP.defaults(), { level: 'normal' }); FIELDS.forEach(([k]) => { $('f_' + k).value = String(dft[k]); }); };
-    $('bApply').onclick = () => {
-      const ns = {};
-      FIELDS.forEach(([k]) => {
-        const val = $('f_' + k).value;
-        ns[k] = val === 'true' ? true : val === 'false' ? false : (k === 'target' || k === 'swap') ? Number(val) : val;
-      });
-      const level = ns.level; delete ns.level;
-      closeSheet();
-      UI.ctrl.newGame(ns, level);
-    };
-    if ($('bLeave')) $('bLeave').onclick = () => { closeSheet(); UI.ctrl.leave(); UI.ctrl = null; UI.v = null; showLobby(); };
+    $('bApply').onclick = () => { closeSheet(); UI.ctrl.newGame(picked()); };
   };
   $('bTip').onclick = () => { if (UI.ctrl.tip) UI.ctrl.tip(); };
   $('bTut').onclick = () => { if (UI.ctrl.setTutorial) UI.ctrl.setTutorial(!UI.v.tutorial); };
@@ -2245,33 +2068,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     $('bCountHelp').onclick = () => { closeSheet(); openHelp(); };
   };
 
-  /* ---------- lobby ---------- */
-  function startSolo(fresh) { UI.ctrl = SoloController(); showApp(); UI.ctrl.start(null, fresh); }
-  function startOnline(msg) { UI.ctrl = OnlineController(msg); UI.ctrl.start(); }
-  function savedName() { return fetchKey('hp.name') || ''; }
-  if (!STANDALONE) {
-    $('lName1').value = savedName(); $('lName2').value = savedName();
-    $('lSolo').onclick = () => startSolo(false);
-    $('lCreate').onclick = () => {
-      const name = $('lName1').value.trim() || 'Player 1'; store('hp.name', name);
-      startOnline({ type: 'create', name, settings: fetchKey('hp.settings') || {}, level: fetchKey('hp.level') || 'normal' });
-    };
-    $('lJoin').onclick = () => {
-      const code = $('lCode').value.trim().toUpperCase();
-      if (!/^[A-Z]{4}$/.test(code)) { $('lErr').textContent = 'Enter the 4-letter table code.'; return; }
-      const name = $('lName2').value.trim() || 'Player 2'; store('hp.name', name);
-      startOnline({ type: 'join', code, name });
-    };
-  }
-
-  function boot() {
-    if (STANDALONE) { startSolo(false); return; }
-    const params = new URLSearchParams(location.search);
-    const t = params.get('table');
-    if (fetchKey('hp.online') && !t) { UI.ctrl = OnlineController(null); UI.ctrl.start(); showLobby(); return; }
-    showLobby();
-    if (t) { $('lCode').value = t.toUpperCase().slice(0, 4); $('lName2').focus(); }
-  }
+  function boot() { UI.ctrl = SoloController(); showApp(); UI.ctrl.start(false); }
   window.__hp = UI;
   boot();
 })();
