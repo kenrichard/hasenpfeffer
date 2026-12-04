@@ -1,14 +1,14 @@
-// Fits the hand estimator for a deck to real results: deals random hands, plays each one out with
+// Fits the hand estimator to real results: deals random hands, plays each one out with
 // seat 0 as bidder in a few trump suits (all four seats play like the Normal computer), then fits
 // team tricks = base + sum(weight x feature) by least squares.
-// Run: node tools/fit.cjs [deals] [deck]
+// Run: node tools/fit.cjs [deals]
 const HP = require('./engine.cjs');
-const DEALS = +process.argv[2] || 3000, DECK = process.argv[3] || 'J4';
+const DEALS = +process.argv[2] || 3000;
 const FEATURES = ['right', 'left', 'trumpA', 'trumpK', 'trumpQ', 'extraLen', 'sideAce1', 'sideAce2', 'sideKingA', 'sideKing', 'void', 'single'];
-function features(hand, trump, s, d) {
-  const isT = (c) => HP.isTrump(c, trump, s);
+function features(hand, trump) {
+  const d = HP.RULES, isT = (c) => HP.isTrump(c, trump);
   const tr = hand.filter(isT), n = tr.length, f = Object.fromEntries(FEATURES.map((k) => [k, 0]));
-  tr.forEach((c) => { if (s.bowers && c.r === 'J') f[c.s === trump ? 'right' : 'left']++; else if (c.r === 'A') f.trumpA++; else if (c.r === 'K') f.trumpK++; else if (c.r === 'Q') f.trumpQ++; });
+  tr.forEach((c) => { if (c.r === 'J') f[c.s === trump ? 'right' : 'left']++; else if (c.r === 'A') f.trumpA++; else if (c.r === 'K') f.trumpK++; else if (c.r === 'Q') f.trumpQ++; });
   f.extraLen = Math.max(0, n - (d.hand / 4 + 1));
   for (const su of HP.SUITS) {
     if (su === trump) continue;
@@ -20,7 +20,7 @@ function features(hand, trump, s, d) {
   return f;
 }
 function playOut(seed, trump) {
-  const g = HP.newGame({ deck: DECK }, seed); HP.startHand(g);
+  const g = HP.newGame(seed); HP.startHand(g);
   const hand0 = g.hands[0].slice();
   g.bidder = 0; g.high = { seat: 0, value: g.d.minBid + 1 }; g.contract = g.d.minBid + 1; g.hawsey = false; g.double = false; g.stuck = false; g.phase = 'trump';
   HP.declareTrump(g, trump);
@@ -29,7 +29,7 @@ function playOut(seed, trump) {
     if (g.phase === 'discard') { HP.discard(g, HP.aiDiscard(g, 0).ids); continue; }
     HP.pendingAuto(g, () => false, () => 'normal', 0).run();
   }
-  return { hand: hand0, s: g.s, d: g.d, tricks: g.tricks[0] };
+  return { hand: hand0, tricks: g.tricks[0] };
 }
 // least squares with a small ridge term, by Gaussian elimination
 function fit(X, y) {
@@ -42,17 +42,17 @@ function fit(X, y) {
 const rows = [], t0 = Date.now();
 for (let i = 0; i < DEALS; i++) {
   // the best suit by the current estimator, plus one other at random, so the fit sees both
-  const g = HP.newGame({ deck: DECK }, 50000 + i); HP.startHand(g);
-  const best = HP.SUITS.slice().sort((a, b) => HP.estTricks(g.hands[0], b, g.s, g.d) - HP.estTricks(g.hands[0], a, g.s, g.d))[0];
+  const g = HP.newGame(50000 + i); HP.startHand(g);
+  const best = HP.SUITS.slice().sort((a, b) => HP.estTricks(g.hands[0], b) - HP.estTricks(g.hands[0], a))[0];
   const other = HP.SUITS.filter((x) => x !== best)[i % 3];
-  for (const su of [best, other]) { const r = playOut(50000 + i, su); rows.push({ f: features(r.hand, su, r.s, r.d), y: r.tricks, old: HP.estTricks(r.hand, su, r.s, r.d) }); }
+  for (const su of [best, other]) { const r = playOut(50000 + i, su); rows.push({ f: features(r.hand, su), y: r.tricks, old: HP.estTricks(r.hand, su) }); }
 }
 const split = Math.floor(rows.length * 0.8), train = rows.slice(0, split), test = rows.slice(split);
 const X = (rs) => rs.map((r) => [1].concat(FEATURES.map((k) => r.f[k])));
 const w = fit(X(train), train.map((r) => r.y));
 const pred = (r) => w[0] + FEATURES.reduce((a, k, i) => a + w[i + 1] * r.f[k], 0);
 const corr = (a, b) => { const n = a.length, ma = a.reduce((x, y) => x + y) / n, mb = b.reduce((x, y) => x + y) / n; let sab = 0, sa = 0, sb = 0; for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); sa += (a[i] - ma) ** 2; sb += (b[i] - mb) ** 2; } return sab / Math.sqrt(sa * sb); };
-console.log(`${rows.length} play-outs in ${((Date.now() - t0) / 1000).toFixed(0)}s (deck ${DECK})`);
+console.log(`${rows.length} play-outs in ${((Date.now() - t0) / 1000).toFixed(0)}s `);
 console.log('base (partner + kitty + everything else):', w[0].toFixed(2));
 FEATURES.forEach((k, i) => console.log(k.padEnd(10), w[i + 1].toFixed(3)));
 console.log('held-out correlation with real tricks: new', corr(test.map(pred), test.map((r) => r.y)).toFixed(3), '| old estimator', corr(test.map((r) => r.old), test.map((r) => r.y)).toFixed(3));
