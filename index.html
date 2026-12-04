@@ -108,6 +108,9 @@ header h1 { font-family: var(--f-display); font-weight: 700; font-size: 24px; ma
 .status .msg .cn2 { font-size: 14px; }
 .abtn.guess { border-style: dashed; }
 .math { margin-top: 6px; font-weight: 400; font-size: 14px; }
+.status .msg .pr { margin: 6px 0 0; font-weight: 400; }
+.facts { margin: 4px 0 0; padding-left: 18px; font-weight: 400; font-size: 14px; }
+.story { margin: 6px 0 0; font-weight: 400; font-size: 14px; border-left: 3px solid var(--gold); padding-left: 8px; }
 .math summary { cursor: pointer; color: var(--gold-ink); font-weight: 700; }
 @media (max-width: 480px) { header { flex-wrap: wrap; } header h1 { flex-basis: 100%; } }
 .ck { display: flex; gap: 8px; align-items: center; font-weight: 400; }
@@ -171,8 +174,29 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
 .res .v { text-align: right; font-weight: 700; }
 .pos { color: var(--green); } .neg { color: var(--red); }
 .verdict { font-size: 17px; font-weight: 700; }
-.rv { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
-.rv.big { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+/* recap slides */
+.deck { min-height: 300px; display: flex; flex-direction: column; gap: 8px; }
+.slide { display: flex; flex-direction: column; gap: 6px; }
+.slide p { margin: 0; }
+.slide .pr { margin-top: 2px; }
+.board { background: var(--table); color: var(--table-ink); border-radius: 10px; padding: 8px 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.blabel { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; opacity: .85; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.blabel .key { text-transform: none; letter-spacing: 0; font-weight: 400; display: flex; align-items: center; gap: 4px; }
+.k { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--card); }
+.k.mine { box-shadow: 0 0 0 2px var(--red); } .k.best { box-shadow: 0 0 0 2px var(--gold); margin-left: 6px; }
+.trow, .hrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; }
+.tcell { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; }
+.card.mini { width: 38px; padding: 2px 0 0 3px; }
+.card.mini .r { font-size: 14px; } .card.mini .p { font-size: 13px; }
+.card.mini .tag { font-size: 8px; bottom: -6px; }
+.card.mini.mine { box-shadow: 0 0 0 3px var(--red), var(--shadow); }
+.card.mini.best { box-shadow: 0 0 0 3px var(--gold), var(--shadow); }
+.card.mini.win { box-shadow: 0 0 0 2px var(--gold-ink), var(--shadow); }
+.did { font-size: 16px; }
+.recapline { margin: 6px 0 0; }
+.decknav { align-items: center; }
+.decknav .pg { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.sheet .facts { font-size: 14px; }
 .rvh { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
 .rvt { font-size: 13px; color: var(--muted); }
 .rvc { font-size: 14px; color: var(--red); font-weight: 700; }
@@ -204,7 +228,8 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   .s-w, .s-e { max-width: 130px; }
   .trick { transform: translate(-50%, -52%) scale(1.55); }
   .status { padding: 14px 18px; min-height: 120px; font-size: 19px; }
-  .status .msg .cc, .status .msg .cn2, .math, .trail, .hint { font-size: 17px; }
+  .status .msg .cc, .status .msg .cn2, .math, .trail, .hint, .facts, .story { font-size: 17px; }
+  .card.mini { width: 52px; } .card.mini .r { font-size: 20px; } .card.mini .p { font-size: 18px; } .card.mini .tag { font-size: 11px; }
   .callout { font-size: 19px; }
   .qlbl, .hint::before, .callout::before { font-size: 13px; }
   .abtn { padding: 12px 18px; font-size: 18px; }
@@ -837,10 +862,25 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   // strong: tries each legal card against sampled deals of the unseen cards and plays the best on average
   function clone(g) { return JSON.parse(JSON.stringify(g)); }
 
-  function determinize(g, seat) {
+  // a small seeded random number generator, so a play-out can be repeated exactly
+  function seeded(seed) {
+    let st = seed | 0;
+    return () => { st = (st + 0x6D2B79F5) | 0; let x = Math.imul(st ^ (st >>> 15), st | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  }
+  // a number from a position, so the same position always gets the same deals
+  function posSeed(g, seat) {
+    const ids = g.hands[seat].map((c) => c.id).join('.') + '|' + g.played.map((c) => c.id).join('.');
+    let h = 2166136261;
+    for (let i = 0; i < ids.length; i++) h = Math.imul(h ^ ids.charCodeAt(i), 16777619);
+    return (h ^ (g.rng | 0)) | 0;
+  }
+
+  // deals the cards this seat can't see to the other players, consistent with who has shown out of what
+  function determinize(g, seat, rnd) {
+    rnd = rnd || Math.random;
     const h = clone(g);
     const pool = unseen(g, seat);
-    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     const others = [0, 1, 2, 3].filter((p) => p !== seat && p !== g.sitOut);
     const need = {}; others.forEach((p) => (need[p] = g.hands[p].length));
     const fits = (c, p) => !g.voids[p][effSuit(c, g.trump)];
@@ -850,21 +890,27 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     pool.sort((a, b) => others.filter((p) => fits(a, p)).length - others.filter((p) => fits(b, p)).length);
     for (const c of pool) {
       const ok = others.filter((p) => hands[p].length < need[p] && fits(c, p));
-      if (ok.length) { const p = ok[Math.floor(Math.random() * ok.length)]; hands[p].push(c); }
+      if (ok.length) { const p = ok[Math.floor(rnd() * ok.length)]; hands[p].push(c); }
       else rest.push(c);
     }
     // fill any gaps ignoring voids (rare)
     for (const p of others) while (hands[p].length < need[p] && rest.length) hands[p].push(rest.pop());
     others.forEach((p) => (h.hands[p] = hands[p]));
-    h.rng = (Math.random() * 1e9) | 0;
+    h.rng = (rnd() * 1e9) | 0;
     return h;
   }
 
-  function rollout(h) {
+  // plays the hand to the end with every seat playing like the Normal computer; `trace` collects
+  // each trick's winner and winning card
+  function rollout(h, trace) {
     let guard = 0;
     while (h.phase === 'play' || h.phase === 'trickDone') {
       if (++guard > 400) break;
-      if (h.phase === 'trickDone') { if (h.trickNo >= h.d.tricks) break; collectTrick(h); continue; }
+      if (h.phase === 'trickDone') {
+        if (trace) trace.push({ w: h.lastTrick.winner, c: h.lastTrick.card });
+        if (h.trickNo >= h.d.tricks) break;
+        collectTrick(h); continue;
+      }
       playCard(h, h.turn, aiPlay(h, h.turn).card.id);
     }
     return h;
@@ -907,22 +953,62 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     return { card: best, reason: `Play ${lbl(g, best)}. Playing out ${rounds} likely deals, it does best for your team here (about ${(avg - (tot[baseIdx] / cnt[baseIdx] || avg)).toFixed(1)} better than the obvious play).` };
   }
 
-  // For the hand review: play each candidate card against the same sampled deals of the unseen
-  // cards and report the average tricks for seat's team and how often the bid is made.
-  function compareCards(g, seat, ids, rounds) {
+  // Plays each candidate card against the same sampled deals of the unseen cards and reports the
+  // average tricks for seat's team and how often the bid is made. With a seed the deals are fixed,
+  // so the same position always gets the same answer. With `traces`, also returns for each card and
+  // deal who won each trick from here on, and whether the bid was made.
+  function compareCards(g, seat, ids, rounds, seed, traces) {
     const res = ids.map(() => ({ tricks: 0, made: 0 }));
     const bt = team(g.bidder), my = team(seat), n = rounds || 60;
+    const rnd = seed == null ? Math.random : seeded(seed);
+    const tr = ids.map(() => []);
     for (let r = 0; r < n; r++) {
-      const h0 = determinize(g, seat);
+      const h0 = determinize(g, seat, rnd);
       ids.forEach((id, i) => {
-        const h = clone(h0);
+        const h = clone(h0), path = traces ? [] : null;
         playCard(h, seat, id);
-        rollout(h);
+        rollout(h, path);
+        const made = h.hawsey ? h.tricks[bt] === h.d.tricks : h.tricks[bt] >= h.contract;
         res[i].tricks += h.tricks[my];
-        res[i].made += (h.hawsey ? h.tricks[bt] === h.d.tricks : h.tricks[bt] >= h.contract) ? 1 : 0;
+        res[i].made += made ? 1 : 0;
+        if (traces) tr[i].push({ path, made });
       });
     }
-    return res.map((x) => ({ tricks: x.tricks / n, made: x.made / n }));
+    const out = res.map((x) => ({ tricks: x.tricks / n, made: x.made / n }));
+    if (traces) out.traces = tr;
+    return out;
+  }
+
+  // Where two choices part ways: plays card a and card b on the same deals and finds the first trick
+  // whose winner changes sides. Returns the most common such trick, who wins it each way, and how
+  // often the bid's outcome flips. This is the "why" behind a play-out's verdict.
+  function story(g, seat, aId, bId, rounds, seed) {
+    const n = rounds || 80, r = compareCards(g, seat, [aId, bId], n, seed, true);
+    const A = r.traces[0], B = r.traces[1], my = team(seat), ours = team(g.bidder) === my;
+    const tally = {};
+    let parted = 0, flips = 0, flipsBack = 0;
+    for (let i = 0; i < n; i++) {
+      const pa = A[i].path, pb = B[i].path;
+      const goodA = ours ? A[i].made : !A[i].made, goodB = ours ? B[i].made : !B[i].made;
+      if (goodB && !goodA) flips++;
+      if (goodA && !goodB) flipsBack++;
+      let k = 0;
+      while (k < pa.length && k < pb.length && team(pa[k].w) === team(pb[k].w)) k++;
+      if (k >= pa.length || k >= pb.length) continue;
+      parted++;
+      const key = k + '|' + pa[k].w + '|' + pa[k].c.s + pa[k].c.r;
+      const x = tally[key] || (tally[key] = { k, aw: pa[k].w, ac: pa[k].c, n: 0, b: {} });
+      x.n++;
+      const bk = pb[k].w + '|' + pb[k].c.s + pb[k].c.r;
+      x.b[bk] = x.b[bk] || { w: pb[k].w, c: pb[k].c, n: 0 }; x.b[bk].n++;
+    }
+    const top = Object.values(tally).sort((x, y) => y.n - x.n)[0] || null;
+    // the same trick, whoever wins it: how often the hands part there at all
+    const atTrick = top ? Object.values(tally).filter((x) => x.k === top.k).reduce((s, x) => s + x.n, 0) : 0;
+    return {
+      deals: n, parted, flips, flipsBack, res: [r[0], r[1]],
+      top: top ? { trick: g.trickNo + top.k + 1, now: top.k === 0, n: top.n, atTrick, aWin: { seat: top.aw, card: top.ac }, bWin: Object.values(top.b).sort((x, y) => y.n - x.n)[0] } : null
+    };
   }
 
   // two levels: 'normal' plays the simple rules above; 'strong' plays out likely deals before each card
@@ -995,7 +1081,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     return v;
   }
 
-  const api = { compareCards, unseen, bidBreakdown, bidSim, makeChance, cardFeatures, SUITS, SYM, NAME, MATE, SEATS, RV, RULES, newGame, startHand, bidOptions, placeBid, declareTrump, giveCards, discard, legal, playCard, collectTrick, nextHand, currentWinner, ledSuit, effSuit, isTrump, power, sortHand, needDiscard, team, label, lbl, aiBid, aiTrump, aiDiscard, aiGive, aiPlay, estTricks, activeCount, bidNum, aiPlayLevel, clone, pendingAuto, humanAction, hintFor, viewFor };
+  const api = { compareCards, story, posSeed, higherOut, trumpOut, unseen, bidBreakdown, bidSim, makeChance, cardFeatures, SUITS, SYM, NAME, MATE, SEATS, RV, RULES, newGame, startHand, bidOptions, placeBid, declareTrump, giveCards, discard, legal, playCard, collectTrick, nextHand, currentWinner, ledSuit, effSuit, isTrump, power, sortHand, needDiscard, team, label, lbl, aiBid, aiTrump, aiDiscard, aiGive, aiPlay, estTricks, activeCount, bidNum, aiPlayLevel, clone, pendingAuto, humanAction, hintFor, viewFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HP = api;
 })(this);
 
@@ -1305,48 +1391,114 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       cands = cands.filter((c) => !dominated(c));
       const ours = HP.team(s.bidder) === HP.team(ME);
       const score = (x) => x.tricks + 4 * (ours ? x.made : 1 - x.made);
-      const res = cands.length > 1 ? HP.compareCards(s, ME, cands.map((c) => c.id), ROUNDS) : cands.map(() => null);
+      const res = cands.length > 1 ? HP.compareCards(s, ME, cands.map((c) => c.id), ROUNDS, HP.posSeed(s, ME)) : cands.map(() => null);
       let bi = 0; if (cands.length > 1) res.forEach((x, i) => { if (score(x) > score(res[bi]) + 1e-9) bi = i; });
       // the card a dominated card should have been
       const stand = (c) => (dominated(c) ? losers[HP.effSuit(c, s.trump)].c : c);
       judged = { key, all, cands, res, bi, ours, score, stand, dominated };
       return judged;
     }
-    // Tip for a card play: the play-out's best card, with the simple player's reason when they agree.
+    // Each principle is a rule of thumb with the reason it works. principleFor() picks the one that a pair of
+    // cards (what you played, what was better) is about, with the facts from this hand that make it
+    // apply. When no rule fits, the play-out's story (where the two lines part) is the explanation.
+    function principleFor(s, mine, best, ct) {
+      const tr = s.trump, led = HP.ledSuit(s), win = HP.currentWinner(s), ours = HP.team(s.bidder) === HP.team(ME);
+      const isT = (c) => HP.isTrump(c, tr), su = (c) => HP.effSuit(c, tr), sn = (x) => HP.NAME[x].toLowerCase();
+      const pool = HP.unseen(s, ME), hi = (c) => HP.higherOut(s, ME, c, pool), tOut = HP.trumpOut(s, ME, pool);
+      const who = (p) => (p === ME ? 'you' : names[p]);
+      const opps = [1, 3].filter((o) => o !== s.sitOut);
+      const oppTrump = tOut > 0 && opps.some((o) => !s.voids[o][tr]);
+      const showedOut = (p, x) => { const a = s.voidAt && s.voidAt[p] && s.voidAt[p][x]; return `${names[p]} showed out of ${sn(x)}${a ? ` on trick ${a.trick + 1} (played ${ct(a.card)})` : ''}.`; };
+      const bars = () => { const r = pool.filter((c) => c.r === 'J' && c.s === tr).length, l = pool.filter((c) => c.r === 'J' && c.s === HP.MATE[tr]).length; return `${tOut} trump${tOut === 1 ? '' : 's'} still out${r + l ? `, including ${r} right bar${r === 1 ? '' : 's'} and ${l} left bar${l === 1 ? '' : 's'}` : ''}.`; };
+      const P = (id, facts) => ({ id, title: PRINCIPLES[id][0], why: PRINCIPLES[id][1], facts: facts.filter(Boolean) });
+      if (!led) {
+        if (ours && isT(best) && !isT(mine) && oppTrump) { const n = s.hands[ME].filter(isT).length; return P('pull', [bars(), `You held ${n} trump${n === 1 ? '' : 's'}.`]); }
+        if (!ours && isT(mine) && !isT(best)) return P('defTrump', [`${names[s.bidder]} has the bid${s.hawsey ? ' (hoss)' : ` at ${s.contract}`} in ${sn(tr)}.`]);
+        const vo = opps.find((o) => !isT(mine) && s.voids[o][su(mine)] && !s.voids[o][tr]);
+        if (vo != null && tOut > 0) return P('voidLead', [showedOut(vo, su(mine)), `They haven't shown out of trump, and ${bars()}`]);
+        if (!isT(best) && s.sitOut !== 2 && s.voids[2][su(best)] && !s.voids[2][tr] && tOut > 0) return P('partnerVoid', [showedOut(2, su(best))]);
+        if (!isT(best) && hi(best) === 0 && hi(mine) > 0) return P('cash', [`Nothing still out beats ${ct(best)}.`, `${hi(mine)} card${hi(mine) === 1 ? '' : 's'} still out beat${hi(mine) === 1 ? 's' : ''} ${ct(mine)}.`]);
+        return P('playout', []);
+      }
+      const pw = (c) => HP.power(c, tr, led), pwin = pw(win.card), pm = pw(mine), pb = pw(best);
+      const active = s.sitOut == null ? 4 : 3, last = s.trick.length === active - 1;
+      const after = []; for (let p = (ME + 1) % 4; s.trick.length + 1 + after.length < active; p = (p + 1) % 4) if (p !== s.sitOut) after.push(p);
+      const winning = `${who(win.seat) === 'you' ? 'Your' : names[win.seat] + '’s'} ${ct(win.card)} was winning.`;
+      if (HP.team(win.seat) === HP.team(ME) && pm > pwin && pb <= pwin)
+        return P('partnerWins', [winning, last ? 'You were last to play, so the trick was already yours.' : hi(win.card) === 0 ? `Nothing still out beats ${ct(win.card)}.` : `Still to play: ${after.map((p) => names[p]).join(' and ')}.`, isT(mine) && led !== tr ? 'And you used a trump on it.' : '']);
+      if (pm <= pwin && pb <= pwin) {
+        if (su(mine) === su(best) && HP.power(mine, tr, su(mine)) > HP.power(best, tr, su(best))) return P('lowestLoser', [winning, `${ct(mine)} was higher than ${ct(best)}, and neither could win.`]);
+        if (isT(mine) && !isT(best)) return P('noWasteTrump', [winning, `${ct(mine)} couldn't beat it.`]);
+        if (hi(mine) === 0 && hi(best) > 0) return P('keepBoss', [`Nothing still out beats ${ct(mine)}.`]);
+        if (!isT(best) && s.hands[ME].filter((c) => su(c) === su(best)).length === 1) return P('makeVoid', [`${ct(best)} was your last ${sn(su(best)).replace(/s$/, '')}. Without it you could trump ${sn(su(best))}.`]);
+        return P('playout', []);
+      }
+      if (pm <= pwin && pb > pwin) {
+        const facts = [winning, last ? `You were last to play, so ${ct(best)} was a sure trick.` : hi(best) === 0 ? `Nothing still out beats ${ct(best)}.` : ''];
+        return P(isT(best) && su(best) !== led ? 'trumpIn' : 'takeIt', facts);
+      }
+      if (pm > pwin && pb > pwin && pb < pm) return P('cheapWin', [last ? 'You were last to play, so any winner was safe.' : hi(best) === 0 ? `Nothing still out beats ${ct(best)}.` : '', `${ct(best)} also beat ${ct(win.card)}.`]);
+      if (pm > pwin && pb <= pwin && !last && hi(mine) > 0)
+        return P('dontOverreach', [`${hi(mine)} card${hi(mine) === 1 ? '' : 's'} still out beat${hi(mine) === 1 ? 's' : ''} ${ct(mine)}, and ${after.map((p) => names[p]).join(' and ')} still had to play.`]);
+      return P('playout', []);
+    }
+    // the story: where the two lines part, in words
+    // `mine` is the card you actually played (the play-out may have used an equal, lower copy)
+    function storyText(s, st, mine, best, ct) {
+      const t = st.top; if (!t) return '';
+      const ours = HP.team(s.bidder) === HP.team(ME);
+      const who = (p) => (p === ME ? 'you take' : p === 2 ? `${names[2].toLowerCase() === 'partner' ? 'your partner' : names[2]} takes` : `${names[p]} takes`);
+      const share = t.atTrick / st.deals;
+      const often = share >= 0.6 ? 'In most deals' : share >= 0.35 ? 'In many deals' : 'In some deals';
+      let txt = t.now
+        ? `${often} it's decided right here: after ${ct(mine)}, ${who(t.aWin.seat)} this trick with ${ct(t.aWin.card)}; after ${ct(best)}, ${who(t.bWin.w)} it${t.bWin.w === ME ? '' : ` with ${ct(t.bWin.c)}`}.`
+        : `Where it changes: ${often.toLowerCase()}, trick ${t.trick}. After ${ct(mine)}, ${who(t.aWin.seat)} it with ${ct(t.aWin.card)}; after ${ct(best)}, ${who(t.bWin.w)} it with ${ct(t.bWin.c)}.`;
+      const net = st.flips - st.flipsBack;
+      if (net >= 3) { const k = Math.max(2, Math.round(st.deals / net)); txt += ` That swing ${ours ? 'costs your side the bid' : 'lets them make their bid'} about 1 hand in ${k}.`; }
+      return txt;
+    }
+    // Tip for a card play: the play-out's best card, with the simple player's reason when they agree
+    // and the principle when they don't.
     function playTip(s, base) {
       const j = judgeCards(s), best = j.cands[j.bi];
       if (!best || j.cands.length < 2) return base;
       const bc = base && base.ids && s.hands[ME].find((c) => c.id === base.ids[0]);
       if (bc && j.stand(bc).s === best.s && j.stand(bc).r === best.r) return Object.assign({}, base, { ids: [best.id] });
-      const r = j.res, ct = (c) => HP.lbl(s, c);
-      const bx = bc ? r[j.cands.indexOf(j.stand(bc))] : null, b = r[j.bi];
-      const edge = bx ? (b.tricks - bx.tricks >= 0.1 ? ` About ${(b.tricks - bx.tricks).toFixed(1)} more tricks for your team than ${ct(bc)}.` : '') : '';
-      return { ids: [best.id], reason: `Play ${ct(best)}. Playing out ${ROUNDS} likely deals of the cards you can't see, it does best for your team here.${edge}`, mc: true };
+      const ct = (c) => HP.lbl(s, c), pr = bc ? principleFor(s, j.stand(bc), best, ct) : null;
+      return { ids: [best.id], mc: true, reason: `Play ${ct(best)}. ` + (pr && pr.id !== 'playout' ? `${pr.title}: ${pr.why} ${pr.facts.join(' ')}` : `Playing out the rest of the hand, it does best for your team here.`) };
     }
+
+    // Every choice is judged right after you make it, whether or not the coach is on: the recap at
+    // the end of the hand shows all of them. The coach note shows only when the coach is on.
     function startCoach(e) {
-      if (L().coach === 'off' || !e) return;
-      const a = e.a;
-      if (a.type === 'play') {
-        coach = { pending: true };
+      if (!e) return;
+      if (e.a.type === 'play') {
+        if (L().coach !== 'off') coach = { pending: true };
         // give the screen a moment to show your card, then play out the likely deals
-        setTimeout(() => { const c = judgePlay(e); finishCoach(c); }, 40);
+        setTimeout(() => finishCoach(e, judgePlay(e)), 40);
         return;
       }
-      finishCoach(judgeOther(e));
+      finishCoach(e, judgeOther(e));
     }
-    function finishCoach(c) {
+    function finishCoach(e, c) {
       const m = memFor();
+      if (e) e.verdict = c;
       if (c && c.counted !== false) m.plays++;
       if (c && c.mistake) {
         m.mistakes++;
+        if (c.principle) { g.tally = g.tally || {}; g.tally[c.principle] = (g.tally[c.principle] || 0) + 1; }
+      }
+      const show = c && c.mistake && L().coach !== 'off' && !(L().coach === 'big' && !c.big);
+      if (show) {
         coach = c;
         clearTimeout(coachTimer);
-        if (L().coachWait === 'auto') { coach.auto = true; coachTimer = setTimeout(() => self.coachDone(), 9000); }
+        if (L().coachWait === 'auto') { coach.auto = true; coachTimer = setTimeout(() => self.coachDone(), 12000); }
       } else coach = null;
       publish();
     }
     self.coachDone = function () { clearTimeout(coachTimer); if (!coach) return; coach = null; publish(); };
     self.holdCoach = function () { if (!coach || !coach.auto) return; clearTimeout(coachTimer); coach = Object.assign({}, coach, { auto: false }); publish(); };
+    const STRICT = 0.15, BIG = 0.6;
     function judgePlay(e) {
       const s = e.snap, played = s.hands[ME].find((c) => c.id === e.a.id);
       if (!played) return null;
@@ -1355,97 +1507,67 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       // a higher losing card counts as the lowest one of its suit: same result this trick
       const mine = j.stand(played), cands = j.cands, ours = j.ours, score = j.score;
       const mi = cands.findIndex((c) => c.s === mine.s && c.r === mine.r);
-      let res = j.res.slice(), bi = j.bi;
-      const best = cands[bi];
-      e.hint = playTip(s, e.hint); // the review then names the same card the coach did
-      const limit = L().coach === 'big' ? 0.6 : 0.15;
-      if (bi !== mi && score(res[bi]) - score(res[mi]) >= limit) {
-        // check again on fresh deals before calling it a mistake, so a lucky sample doesn't
-        const [m2, b2] = HP.compareCards(s, ME, [mine.id, best.id], ROUNDS * 2);
+      const res = j.res.slice(), bi = j.bi, best = cands[bi];
+      e.hint = playTip(s, e.hint); // the recap then names the same card the coach did
+      const ct = (c) => cardTxt(c, s);
+      if (bi !== mi && score(res[bi]) - score(res[mi]) >= STRICT) {
+        // check again on another set of deals before calling it a mistake, so one lucky sample doesn't
+        const [m2, b2] = HP.compareCards(s, ME, [mine.id, best.id], ROUNDS * 2, HP.posSeed(s, ME) + 1);
         const avg = (a, b) => ({ tricks: (a.tricks + 2 * b.tricks) / 3, made: (a.made + 2 * b.made) / 3 });
         res[mi] = avg(res[mi], m2); res[bi] = avg(res[bi], b2);
       }
       e.coach = { cands: cands.map((c) => ({ id: c.id, s: c.s, r: c.r })), res, mi, bi, ours };
       const gap = score(res[bi]) - score(res[mi]);
-      if (bi === mi || gap < limit) {
+      if (bi === mi || gap < STRICT) {
         e.coach.bi = mi;
         // a higher card thrown on a trick you couldn't win: same result now, but it might have won later
-        if (played.r !== mine.r && L().coach === 'strict') {
-          const ct = (c) => cardTxt(c, s), su = HP.NAME[HP.effSuit(mine, s.trump)].toLowerCase();
-          return { mistake: true, kind: 'play', did: `You played ${ct(played)}.`, better: `Better: ${ct(mine)}.`,
-            what: `You couldn't win this trick, so play your lowest ${su.replace(/s$/, '')}. ${ct(played)} might have taken a trick later.`,
-            cost: 'A small thing this time: it made little difference over the likely deals.',
-            notice: `Nobody can tell yet: they don't know what else you held. They'll know once you play a lower ${su.replace(/s$/, '')} later.` };
+        if (played.r !== mine.r) {
+          const pr = principleFor(s, played, mine, ct);
+          return { mistake: true, small: true, kind: 'play', principle: pr.id, did: `You played ${ct(played)}.`, better: `Better: ${ct(mine)}.`, title: pr.title, why: pr.why, facts: pr.facts,
+            story: 'A small thing this time: over the likely deals it made little difference.', notice: noticeFor(s, played, mine, true) };
         }
         return { mistake: false };
       }
-      return Object.assign({ mistake: true }, explainPlay(e, s, played, best, res[mi], res[bi], ours));
+      const pr = principleFor(s, mine, best, ct);
+      const st = HP.story(s, ME, mine.id, best.id, ROUNDS, HP.posSeed(s, ME) + 2);
+      const good = (x) => (ours ? x.made : 1 - x.made), rm = res[mi], rb = res[bi];
+      const numbers = `Playing out ${ROUNDS} likely deals of the cards you couldn't see: ${ct(best)} gives your team about ${rb.tricks.toFixed(1)} tricks against ${rm.tricks.toFixed(1)}, and ${ours ? 'makes the bid' : 'sets them'} ${Math.round(good(rb) * 100)}% of the time against ${Math.round(good(rm) * 100)}%.`;
+      return { mistake: true, big: gap >= BIG, kind: 'play', principle: pr.id, did: `You played ${ct(played)}.`, better: `Better: ${ct(best)}.`, title: pr.title, why: pr.why, facts: pr.facts,
+        story: storyText(s, st, played, best, ct), numbers, notice: noticeFor(s, mine, best, false) };
     }
-    function explainPlay(e, s, mine, best, rm, rb, ours) {
-      const tr = s.trump, led = HP.ledSuit(s), win = HP.currentWinner(s);
-      const ct = (c) => cardTxt(c, s);
-      const pw = (c) => HP.power(c, tr, led);
+    // would partner or the others notice? simple cases only
+    function noticeFor(s, mine, best, small) {
+      const tr = s.trump, led = HP.ledSuit(s), win = HP.currentWinner(s), ct = (c) => cardTxt(c, s);
       const lowerLeft = (c) => s.hands[ME].some((x) => x.id !== c.id && HP.effSuit(x, tr) === HP.effSuit(c, tr) && HP.power(x, tr, HP.effSuit(c, tr)) < HP.power(c, tr, HP.effSuit(c, tr)));
       const later = (c) => (lowerLeft(c) ? ` They'll know once you play a lower ${HP.NAME[HP.effSuit(c, tr)].toLowerCase().replace(/s$/, '')} later.` : '');
-      let what = '', notice = '';
+      if (small) return `Nobody can tell yet: they don't know what else you held.${later(mine)}`;
       if (!led) {
-        const su = HP.effSuit(mine, tr);
-        const opps = [1, 3].filter((p) => p !== s.sitOut && su !== tr && s.voids[p][su]);
-        if (opps.length) {
-          what = `${names[opps[0]]} already showed out of ${HP.NAME[su].toLowerCase()}, so this lead can be trumped.`;
-          notice = `Your partner would likely spot this: everyone saw ${names[opps[0]]} show out of ${HP.NAME[su].toLowerCase()}.`;
-        } else notice = 'Hard for anyone to judge a lead: it depends on cards only you could see.';
-      } else {
-        const partnerWinning = win && HP.team(win.seat) === HP.team(ME);
-        const pm = pw(mine), pb = pw(best), pwin = pw(win.card);
-        if (partnerWinning && pm > pwin && pb <= pwin) {
-          const ruff = HP.isTrump(mine, tr) && led !== tr;
-          what = ruff ? 'Your partner was already winning this trick, and you trumped it.' : 'Your partner was already winning this trick, and you played over them.';
-          notice = ruff ? 'Your partner will notice: everyone saw you trump a trick your side already had.' : 'Your partner will notice: everyone saw you beat your own partner’s card.';
-        } else if (pm <= pwin && pb > pwin) {
-          what = `You could have taken the lead in this trick with ${ct(best)}.`;
-          notice = `Others can't be sure you held ${ct(best)}.${s.hands[ME].some((x) => x.id !== mine.id && x.s === best.s && x.r === best.r) ? ` They'll know once you play it.` : ''}`;
-        } else if (pm <= pwin && pb <= pwin && HP.power(mine, tr, HP.effSuit(mine, tr)) > HP.power(best, tr, HP.effSuit(best, tr))) {
-          what = `You couldn't win this trick, so ${ct(mine)} was wasted. Save high cards for tricks you can take.`;
-          notice = `Nobody can tell yet: they don't know what else you held.${later(mine)}`;
-        } else if (pm > pwin && pb > pwin && pb < pm) {
-          what = `${ct(best)} would also have won, and it's cheaper. Keep ${ct(mine)} for later.`;
-          notice = `Nobody can tell yet: they don't know you had ${ct(best)}.${later(mine)}`;
-        } else if (pm > pwin && pb <= pwin) {
-          what = `Taking this trick cost more than it gained. Letting it go with ${ct(best)} works out better over the hand.`;
-          notice = 'Hard for anyone to spot: it depends on cards only you could see.';
-        } else notice = 'Hard for anyone to spot: it depends on cards only you could see.';
+        const su = HP.effSuit(mine, tr), o = [1, 3].find((p) => p !== s.sitOut && su !== tr && s.voids[p][su]);
+        return o != null ? `Your partner would likely spot this: everyone saw ${names[o]} show out of ${HP.NAME[su].toLowerCase()}.` : 'Hard for anyone to judge a lead: it depends on cards only you could see.';
       }
-      // the tip's own reasoning, when it picks the same card
-      const tip = e.hint && e.hint.ids && s.hands[ME].find((c) => c.id === e.hint.ids[0]);
-      const why = tip && !e.hint.mc && tip.s === best.s && tip.r === best.r ? e.hint.reason : ''; // a play-out tip would repeat the cost line
-      const good = (x) => (ours ? x.made : 1 - x.made);
-      const lost = rb.tricks - rm.tricks, gd = good(rb) - good(rm);
-      const parts = [];
-      if (lost >= 0.1) parts.push(`about ${lost.toFixed(1)} more trick${Math.abs(lost - 1) < 0.05 ? '' : 's'} for your team`);
-      if (gd >= 0.03) parts.push(ours ? `your team makes the bid ${Math.round(good(rb) * 100)}% of the time instead of ${Math.round(good(rm) * 100)}%` : `you set them ${Math.round(good(rb) * 100)}% of the time instead of ${Math.round(good(rm) * 100)}%`);
-      const cost = `Playing out ${ROUNDS} likely deals, ${ct(best)} gives ${parts.length ? parts.join(', and ') : 'a small edge'}.`;
-      return { kind: 'play', did: `You played ${ct(mine)}.`, better: `Better: ${ct(best)}.`, what, why, cost, notice };
+      const pw = (c) => HP.power(c, tr, led), pm = pw(mine), pb = pw(best), pwin = pw(win.card);
+      if (HP.team(win.seat) === HP.team(ME) && pm > pwin && pb <= pwin) return HP.isTrump(mine, tr) && led !== tr ? 'Your partner will notice: everyone saw you trump a trick your side already had.' : 'Your partner will notice: everyone saw you beat your own partner’s card.';
+      if (pm <= pwin && pb > pwin) return `Others can't be sure you held ${ct(best)}.${s.hands[ME].some((x) => x.id !== mine.id && x.s === best.s && x.r === best.r) ? ` They'll know once you play it.` : ''}`;
+      if (pm > pwin && pb > pwin && pb < pm) return `Nobody can tell yet: they don't know you had ${ct(best)}.${later(mine)}`;
+      return 'Hard for anyone to spot: it depends on cards only you could see.';
     }
     function judgeOther(e) {
       const a = e.a, h = e.hint;
       if (!h) return null;
-      const big = L().coach === 'big';
       if (a.type === 'bid') {
         if (a.v === h.bid) return { mistake: false };
         const n = (x) => (x === 'pass' ? 0 : x === 'H' ? 100 : x === 'D' ? 200 : x);
         const gap = Math.abs(n(a.v) - n(h.bid));
-        if (big && gap < 2) return { mistake: false };
         const bt = (x) => (x === 'pass' ? 'pass' : x === 'H' ? 'go hoss' : x === 'D' ? 'go double hoss' : 'bid ' + x);
         const over = n(a.v) > n(h.bid);
-        return { mistake: true, kind: 'bid', did: `You chose to ${bt(a.v)}.`, better: `The tip would ${bt(h.bid)}.`,
+        return { mistake: true, big: gap >= 2, principle: 'bid', kind: 'bid', did: `You chose to ${bt(a.v)}.`, better: `The tip would ${bt(h.bid)}.`,
           what: over ? 'That bid is more than this hand is likely to make.' : 'This hand is worth more than that.',
           why: h.reason, lines: e.lines,
           notice: 'Everyone hears the bid. Your partner will judge it once the hand is played and they see how many tricks your side took.' };
       }
       if (a.type === 'trump') {
         if (a.suit === h.suit) return { mistake: false };
-        return { mistake: true, kind: 'trump', did: `You called ${HP.NAME[a.suit]}.`, better: `The tip would call ${HP.NAME[h.suit]}.`, why: h.reason,
+        return { mistake: true, big: true, principle: 'trump', kind: 'trump', did: `You called ${HP.NAME[a.suit]}.`, better: `The tip would call ${HP.NAME[h.suit]}.`, why: h.reason,
           notice: 'Your partner sees the trump you called, and will see your hand as you play it.' };
       }
       if (a.type === 'give' || a.type === 'discard') {
@@ -1454,7 +1576,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
         const key = (A) => A.map((c) => c.s + c.r).sort().join();
         if (key(mine) === key(tut)) return { mistake: false };
         const ct = (c) => cardTxt(c, e.trump);
-        return { mistake: true, kind: a.type, did: `You ${a.type === 'give' ? 'passed your partner' : 'put down'} ${mine.map(ct).join(' ')}.`, better: `The tip would choose ${tut.map(ct).join(' ')}.`, why: h.reason,
+        return { mistake: true, big: false, principle: a.type, kind: a.type, did: `You ${a.type === 'give' ? 'passed your partner' : 'put down'} ${mine.map(ct).join(' ')}.`, better: `The tip would choose ${tut.map(ct).join(' ')}.`, why: h.reason,
           notice: a.type === 'give' ? 'Only your partner sees the cards you passed.' : 'Nobody sees the cards you put down.' };
       }
       return null;
@@ -1507,73 +1629,35 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       self.start(true);
     };
     self.leave = function () { clearTimeout(timer); };
-    // the hand just finished: what Tip would have done differently, and what it cost
-    self.review = function () {
+    // the hand just finished: every choice that wasn't the best, oldest first, with the game's tally
+    self.recap = function () {
       const log = g.logHand === g.handNo ? g.log || [] : [];
-      return reviewHand(log, g.result, names);
+      const items = log.filter((e) => e.verdict && e.verdict.mistake);
+      const hand = {}; items.forEach((e) => { const k = e.verdict.principle || 'playout'; hand[k] = (hand[k] || 0) + 1; });
+      return { items, checked: log.filter((e) => e.verdict && e.verdict.counted !== false).length, hand, game: Object.assign({}, g.tally || {}), names };
     };
     return self;
   }
 
-  function reviewHand(log, result, names) {
-    const same = (x, y) => x.s === y.s && x.r === y.r;
-    const sameSet = (A, B) => { const a = A.map((c) => c.s + c.r).sort().join(), b = B.map((c) => c.s + c.r).sort().join(); return a === b; };
-    const items = [];
-    let checked = 0;
-    for (const e of log) {
-      checked++;
-      const h = e.hint, a = e.a;
-      if (a.type === 'bid') {
-        if (a.v === h.bid) continue;
-        const bidTxt = (v) => (v === 'pass' ? 'pass' : v === 'H' ? 'go hoss' : v === 'D' ? 'go double hoss' : 'bid ' + v);
-        items.push({ when: 'Bidding', did: `You chose to ${bidTxt(a.v)}.`, better: `Tip would ${bidTxt(h.bid)}.`, why: h.reason, cost: null });
-      } else if (a.type === 'trump') {
-        if (a.suit === h.suit) continue;
-        items.push({ when: 'Calling trump', did: `You called ${HP.NAME[a.suit]}.`, better: `Tip would call ${HP.NAME[h.suit]}.`, why: h.reason, cost: null });
-      } else if (a.type === 'give' || a.type === 'discard') {
-        const find = (id) => e.hand.find((c) => c.id === id);
-        const ct = (c) => cardTxt(c, e.trump);
-        const mine = a.ids.map(find).filter(Boolean), tut = h.ids.map(find).filter(Boolean);
-        if (sameSet(mine, tut)) continue;
-        const verb = a.type === 'give' ? 'passed your partner' : 'put down';
-        items.push({ when: a.type === 'give' ? 'Passing cards for the hoss' : 'Putting cards down', did: `You ${verb} ${mine.map(ct).join(' ')}.`, better: `Tip would choose ${tut.map(ct).join(' ')}.`, why: h.reason, cost: null });
-      } else if (a.type === 'play' && e.coach) {
-        // the coach already played out every card; reuse that
-        const c = e.coach, s = e.snap;
-        if (c.bi === c.mi) continue;
-        const good = (x) => (c.ours ? x.made : 1 - x.made);
-        const rm = c.res[c.mi], rb = c.res[c.bi];
-        const lost = rb.tricks - rm.tricks, goodDrop = good(rb) - good(rm);
-        if (lost < 0.25 && goodDrop < 0.08) continue;
-        const ct = (x) => cardTxt(x, s);
-        const mine = c.cands[c.mi], best = c.cands[c.bi];
-        const table = s.trick.length ? s.trick.map((x, i) => `${x.seat === ME ? 'You' : esc(names[x.seat])} ${i ? 'played' : 'led'} ${ct(x.card)}`).join(', ') + '.' : 'You were leading.';
-        const parts = [];
-        if (lost >= 0.15) parts.push(`about ${lost.toFixed(1)} more trick${Math.abs(lost - 1) < 0.05 ? '' : 's'} for your team on average`);
-        if (goodDrop >= 0.05) parts.push(c.ours ? `your team makes the bid ${Math.round(good(rb) * 100)}% of the time instead of ${Math.round(good(rm) * 100)}%` : `you set them ${Math.round(good(rb) * 100)}% of the time instead of ${Math.round(good(rm) * 100)}%`);
-        const tip = s.hands[ME].find((x) => x.id === h.ids[0]);
-        items.push({ when: `Trick ${e.trickNo + 1}`, table, did: `You played ${ct(mine)}.`, better: `Better: ${ct(best)}.`, why: tip && !h.mc && tip.s === best.s && tip.r === best.r ? h.reason : '', cost: 'The better play gives ' + parts.join(', and ') + '.', size: lost + goodDrop * 4 });
-      } else if (a.type === 'play') {
-        const s = e.snap, hand = s.hands[ME];
-        const mine = hand.find((c) => c.id === a.id), tut = hand.find((c) => c.id === h.ids[0]);
-        if (!mine || !tut || same(mine, tut)) continue;
-        const [m, t] = HP.compareCards(s, ME, [mine.id, tut.id], 60);
-        // "good" is making the bid when it's ours, and setting them when it's theirs
-        const ours = HP.team(s.bidder) === HP.team(ME);
-        const good = (x) => (ours ? x.made : 1 - x.made);
-        const lost = t.tricks - m.tricks, goodDrop = good(t) - good(m);
-        if (lost < 0.25 && goodDrop < 0.08) continue; // close enough: not a mistake
-        const ct = (c) => cardTxt(c, s);
-        const table = s.trick.length ? s.trick.map((x, i) => `${x.seat === ME ? 'You' : esc(names[x.seat])} ${i ? 'played' : 'led'} ${ct(x.card)}`).join(', ') + '.' : 'You were leading.';
-        const parts = [];
-        if (lost >= 0.15) parts.push(`about ${lost.toFixed(1)} more trick${Math.abs(lost - 1) < 0.05 ? '' : 's'} for your team on average`);
-        if (goodDrop >= 0.05) parts.push(ours ? `your team makes the bid ${Math.round(good(t) * 100)}% of the time instead of ${Math.round(good(m) * 100)}%` : `you set them ${Math.round(good(t) * 100)}% of the time instead of ${Math.round(good(m) * 100)}%`);
-        const cost = parts.join(', and ');
-        items.push({ when: `Trick ${e.trickNo + 1}`, table, did: `You played ${ct(mine)}.`, better: `Better: ${ct(tut)}.`, why: h.reason, cost: 'The better play gives ' + cost + '.', size: lost + goodDrop * 4 });
-      }
-    }
-    return { items, checked };
-  }
+  /* ----- principles: the why behind a better play ----- */
+  const PRINCIPLES = {
+    pull: ['Pull trump when your side has the bid', 'Every round of trump you lead takes trumps out of the other team’s hands. Once they’re gone, your aces and long suits can’t be trumped.'],
+    defTrump: ['Don’t lead trump on defense', 'Leading trump does the bidder’s work for them: it pulls out the trumps your side needs to stop their long suits.'],
+    voidLead: ['Don’t lead a suit an opponent can trump', 'A player who is out of a suit trumps it, and your card is wasted.'],
+    partnerVoid: ['Lead a suit your partner is out of', 'Your partner can trump it and take the trick.'],
+    cash: ['Cash a sure winner', 'A card nothing can beat is a trick in the bank. Take it before someone runs out of the suit and can trump it.'],
+    partnerWins: ['Don’t beat your partner’s winning card', 'The trick is already your side’s. Playing over it spends a good card for nothing.'],
+    lowestLoser: ['Can’t win the trick? Play your lowest', 'Every card you keep might take a trick later, and the lowest one is the least likely to.'],
+    noWasteTrump: ['Don’t throw a trump on a trick you can’t win', 'Trumps are your winners later in the hand. Throw a side card instead.'],
+    keepBoss: ['Keep your sure winners', 'A card nothing can beat will take a trick later. Throw one that won’t.'],
+    makeVoid: ['Throw from a short suit', 'Empty a side suit and you can trump it when it’s led later.'],
+    takeIt: ['Take the trick when you can', 'A trick you pass up is a point for the other side, and it might be the one that decides the bid.'],
+    trumpIn: ['Out of the suit? Trump it', 'When you can’t follow suit and the other team is winning, a trump takes the trick.'],
+    cheapWin: ['Win with the cheapest card that does the job', 'Save the higher card. It can win a trick later that the cheaper one couldn’t.'],
+    dontOverreach: ['Don’t play a winner that can still be beaten', 'Players after you can still top it. Save it for a trick where it’s safe.'],
+    playout: ['A better line for the rest of the hand', 'No simple rule of thumb covers this one. It comes from playing the rest of the hand out.']
+  };
+  const PRINCIPLE_TITLES = Object.fromEntries(Object.keys(PRINCIPLES).map((k) => [k, PRINCIPLES[k][0]]));
   function cardTxt(c, g) {
     let tag = '';
     if (g && g.trump && c.r === 'J') tag = c.s === g.trump ? ' (right bar)' : c.s === HP.MATE[g.trump] ? ' (left bar)' : '';
@@ -1759,14 +1843,20 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     if (v.callout) { co.hidden = false; co.textContent = v.callout; } else co.hidden = true;
   }
 
+  // the why, in the same shape everywhere (coach note and recap slides): the principle, the facts
+  // from this hand, and where the two choices part ways; the arithmetic stays folded away
+  function whyHtml(c) {
+    if (c.kind !== 'play') return (c.what ? `<p class="cw">${c.what}</p>` : '') + (c.why ? `<p class="cy">${esc(c.why)}</p>` : '') +
+      (c.lines ? `<details class="math"><summary>Show the arithmetic</summary><ul class="trail">${c.lines.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : '');
+    return `<p class="pr"><b>${esc(c.title)}.</b> ${esc(c.why)}</p>` +
+      (c.facts && c.facts.length ? `<ul class="facts">${c.facts.map((x) => `<li>${x}</li>`).join('')}</ul>` : '') +
+      (c.story ? `<p class="story">${c.story}</p>` : '') +
+      (c.numbers ? `<details class="math"><summary>Show the numbers</summary><p>${c.numbers}</p></details>` : '');
+  }
   function renderCoach(c, button) {
     const msg = $('msg');
     if (c.pending) return; // a quiet tenth of a second while the play-out runs; only a verdict shows
-    msg.innerHTML = `<span class="qlbl miss">Coach</span> ${c.did} <b>${c.better}</b>` +
-      (c.what ? `<p class="cw">${c.what}</p>` : '') +
-      (c.why ? `<p class="cy">${esc(c.why)}</p>` : '') +
-      (c.lines ? `<details class="math"><summary>Show the arithmetic</summary><ul class="trail">${c.lines.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : '') +
-      (c.cost ? `<p class="cc">${c.cost}</p>` : '') +
+    msg.innerHTML = `<span class="qlbl miss">Coach</span> ${c.did} <b>${c.better}</b>` + whyHtml(c) +
       (LEARN.coachNotice && c.notice ? `<p class="cn2"><b>Would anyone notice?</b> ${c.notice}</p>` : '');
     button('Got it', 'primary', () => UI.ctrl.coachDone());
     if (c.auto) {
@@ -1863,19 +1953,55 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('ov').hidden && !blocking()) closeSheet(); });
 
   function sign(n) { return n > 0 ? `<span class="pos">+${n}</span>` : n < 0 ? `<span class="neg">${n}</span>` : '0'; }
+  const TALLY = { bid: 'How much to bid', trump: 'Which suit to call', discard: 'What to put down', give: 'What to pass for a hoss' };
+  function miniCard(c, trump, cls) {
+    const tag = trump && c.r === 'J' ? (c.s === trump ? 'Right' : c.s === HP.MATE[trump] ? 'Left' : '') : '';
+    return `<div class="card mini${isRed(c.s) ? ' red' : ''}${cls ? ' ' + cls : ''}"><span class="r">${c.r}</span><span class="p">${HP.SYM[c.s]}</span>${tag ? `<span class="tag bow">${tag}</span>` : ''}</div>`;
+  }
+  // one slide per choice that wasn't the best: the table as it was, your hand, and the why
+  function slideHtml(e, i, n, names) {
+    const c = e.verdict, a = e.a;
+    const pname = (p) => (p === ME ? 'You' : esc(names[p]));
+    let board = '', head = '';
+    if (a.type === 'play') {
+      const s = e.snap, tr = s.trump, w = s.trick.length ? HP.currentWinner(s).seat : null;
+      const bestId = e.hint && e.hint.ids ? e.hint.ids[0] : null;
+      const bidTxt = s.hawsey ? (s.double ? 'double hoss' : 'hoss') : `bid ${s.contract}`;
+      head = `Trick ${s.trickNo + 1} of ${s.d.tricks} · trump ${HP.SYM[tr]} ${HP.NAME[tr]} · ${s.bidder === ME ? 'you' : esc(names[s.bidder])} ${bidTxt} · tricks so far: you ${s.tricks[0]}, them ${s.tricks[1]}`;
+      const trick = s.trick.length ? s.trick.map((x, k) => `<div class="tcell">${miniCard(x.card, tr, x.seat === w ? 'win' : '')}<span>${pname(x.seat)}${k ? '' : ' led'}</span></div>`).join('') : '<p class="note">You were leading.</p>';
+      const hand = HP.sortHand(s.hands[ME], tr).map((x) => miniCard(x, tr, x.id === a.id ? 'mine' : bestId != null && x.id === bestId ? 'best' : '')).join('');
+      board = `<div class="board"><div class="blabel">On the table</div><div class="trow">${trick}</div><div class="blabel">Your hand <span class="key"><i class="k mine"></i> you played <i class="k best"></i> better</span></div><div class="hrow">${hand}</div></div>`;
+    } else {
+      const tr = e.trump && e.trump.trump, ids = (x) => (x && x.ids) || [];
+      const mineIds = ids(a), bestIds = ids(e.hint);
+      head = a.type === 'bid' ? 'Bidding' : a.type === 'trump' ? 'Calling trump' : a.type === 'discard' ? 'Putting cards down' : 'Passing cards for the hoss';
+      board = `<div class="board"><div class="blabel">Your hand${mineIds.length ? ' <span class="key"><i class="k mine"></i> you chose <i class="k best"></i> better</span>' : ''}</div><div class="hrow">${HP.sortHand(e.hand, tr).map((x) => miniCard(x, tr, mineIds.indexOf(x.id) >= 0 ? 'mine' : bestIds.indexOf(x.id) >= 0 ? 'best' : '')).join('')}</div></div>`;
+    }
+    return `<div class="slide"><div class="rvh">${i} of ${n} · ${head}</div>${board}<p class="did">${c.did} <b>${c.better}</b></p>${whyHtml(c)}${c.notice && LEARN.coachNotice ? `<p class="cn2"><b>Would anyone notice?</b> ${c.notice}</p>` : ''}</div>`;
+  }
+  function tallyHtml(t, label) {
+    const ks = Object.keys(t).sort((a, b) => t[b] - t[a]);
+    if (!ks.length) return '';
+    return `<h3>${label}</h3><ul class="facts">${ks.map((k) => `<li>${esc(TALLY[k] || (PRINCIPLE_TITLES[k] || k))}${t[k] > 1 ? ` × ${t[k]}` : ''}</li>`).join('')}</ul>`;
+  }
+  // The end of every hand: the result, then a slide for each choice that wasn't the best, then what
+  // to work on. Arrows, swipes or the buttons move between slides.
   function showResult(v) {
     const r = v.result, d = v.d;
     if (!r) return;
     const who = nm(v, r.bidder);
     const bt = HP.team(r.bidder);
-    const what = r.double ? (r.bidder === ME ? 'went double hoss' : 'went double hoss') : r.hawsey ? 'went hoss' : r.stuck ? (r.bidder === ME ? 'were stuck at ' : 'was stuck at ') + r.contract : `bid ${r.contract}`;
+    const what = r.double ? 'went double hoss' : r.hawsey ? 'went hoss' : r.stuck ? (r.bidder === ME ? 'were stuck at ' : 'was stuck at ') + r.contract : `bid ${r.contract}`;
     const took = r.tricks[bt];
     const ours = bt === 0;
     const verdict = r.hawsey ? (r.made ? `${who} took every trick.` : `${who} took ${took} of ${d.tricks}, so the ${r.double ? 'double hoss' : 'hoss'} failed.`)
       : (r.made ? `${ours ? 'Your team' : 'They'} needed ${r.contract} and took ${took}.` : `${ours ? 'Your team' : 'They'} needed ${r.contract} but took only ${took}, so ${ours ? 'you go' : 'they go'} in the hole ${r.contract}.`);
     const over = v.phase === 'gameOver';
     const head = over ? (v.winner === 0 ? 'You win the game' : `${esc(v.names[1])} and ${esc(v.names[3])} win the game`) : (r.made ? (ours ? 'Made it' : 'They made it') : (ours ? 'Set' : 'They were set'));
-    openSheet(`
+    const rc = UI.ctrl.recap ? UI.ctrl.recap() : { items: [], checked: 0, hand: {}, game: {}, names: v.names };
+    const n = rc.items.length;
+    const recapLine = !rc.checked ? '' : n ? `<p class="recapline"><b>Recap:</b> ${n} choice${n === 1 ? '' : 's'} of ${rc.checked} could have been better. Step through ${n === 1 ? 'it' : 'them'} with Next.</p>` : `<p class="recapline"><b>Recap:</b> all ${rc.checked} of your choices this hand were the best ones. Clean hand.</p>`;
+    const summary = `
       <h2>${head}</h2>
       <p>${who} ${what} in ${HP.NAME[r.trump].toLowerCase()} ${HP.SYM[r.trump]}. ${verdict}</p>
       <div class="res">
@@ -1884,38 +2010,33 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
         <span>${esc(v.names[1])} &amp; ${esc(v.names[3])}</span><span class="v">${r.tricks[1]}</span><span class="v">${sign(r.pts[1])}</span>
       </div>
       <p class="verdict">Score: ${v.scores[0]} to ${v.scores[1]}${over ? '' : ` · game is ${v.d.target}`}</p>
-      ${memLine(v)}
       ${over && v.scores[0] >= v.d.target && v.scores[1] >= v.d.target ? '<p>Both teams reached the target on the same hand, so the bidding team wins.</p>' : ''}
-      <div class="row">${UI.ctrl.review ? '<button class="abtn" id="bReview">Review my hand</button>' : ''}<button class="abtn primary" id="bNext">${over ? 'New game' : 'Deal next hand'}</button></div>`, 'result');
-    if ($('bReview')) $('bReview').onclick = () => showReview(v);
-    $('bNext').onclick = () => {
-      closeSheet();
-      if (over) UI.ctrl.newGame(v.level); else act({ type: 'next' });
+      ${recapLine}${memLine(v)}`;
+    const slides = [summary].concat(rc.items.map((e, i) => slideHtml(e, i + 1, n, rc.names)));
+    if (n) slides.push(`<h2>What to work on</h2>${tallyHtml(rc.hand, 'This hand')}${tallyHtml(rc.game, 'This game so far')}<p class="note">The coach plays out likely deals of the cards you couldn't see, so “better” means better on average, not in every deal.</p>`);
+    let at = 0;
+    const draw = () => {
+      openSheet(`<div class="deck">${slides[at]}</div>
+        <div class="row decknav">${slides.length > 1 ? `<button class="abtn" id="bPrev" ${at ? '' : 'disabled'}>‹ Back</button><span class="pg">${at + 1} / ${slides.length}</span><button class="abtn${at < slides.length - 1 ? ' primary' : ''}" id="bFwd" ${at < slides.length - 1 ? '' : 'disabled'}>Next ›</button>` : ''}<button class="abtn${at === slides.length - 1 ? ' primary' : ''}" id="bNext">${over ? 'New game' : 'Deal next hand'}</button></div>`, 'result');
+      if ($('bPrev')) $('bPrev').onclick = () => { if (at) { at--; draw(); } };
+      if ($('bFwd')) $('bFwd').onclick = () => { if (at < slides.length - 1) { at++; draw(); } };
+      $('bNext').onclick = () => { document.removeEventListener('keydown', keys); closeSheet(); if (over) UI.ctrl.newGame(v.level); else act({ type: 'next' }); };
+      const f = $(at < slides.length - 1 && $('bFwd') ? 'bFwd' : 'bNext'); if (f) f.focus();
     };
-  }
-
-  function showReview(v) {
-    openSheet('<h2>Hand review</h2><p>Playing out likely deals to check your choices…</p>', 'review');
-    setTimeout(() => {
-      const r = UI.ctrl.review();
-      const n = r.items.length;
-      const top = r.items.filter((x) => x.size != null).sort((a, b) => b.size - a.size)[0];
-      const list = r.items.map((x) => `
-        <div class="rv${x === top && n > 1 ? ' big' : ''}">
-          <div class="rvh">${x.when}${x === top && n > 1 ? ' · costliest' : ''}</div>
-          ${x.table ? `<p class="rvt">${x.table}</p>` : ''}
-          <p>${x.did} <b>${x.better}</b></p>
-          ${x.cost ? `<p class="rvc">${x.cost}</p>` : ''}
-          ${x.why ? `<p class="rvw">${esc(x.why)}</p>` : ''}
-        </div>`).join('');
-      const summary = !r.checked ? 'There were no choices of yours to check this hand.'
-        : !n ? `You made ${r.checked} choice${r.checked === 1 ? '' : 's'} this hand, and each one was as good as Tip's. Nice hand.`
-        : `You made ${r.checked} choices this hand. Tip would have done ${n} differently:`;
-      openSheet(`<h2>Hand review</h2><p>${summary}</p>${list}
-        <p class="note">Tip plays like the Normal computer. For card plays it tries your card and its pick against 60 likely deals of the cards you couldn't see, and lists a play only when its pick did clearly better. Bids, trump and discards show Tip's reasoning without a score.</p>
-        <div class="row"><button class="abtn primary" id="bBack">Back to the results</button></div>`, 'review');
-      $('bBack').onclick = () => showResult(v);
-    }, 30);
+    const keys = (ev) => {
+      if ($('sheet').dataset.kind !== 'result') { document.removeEventListener('keydown', keys); return; }
+      if (ev.key === 'ArrowRight' && at < slides.length - 1) { at++; draw(); }
+      if (ev.key === 'ArrowLeft' && at) { at--; draw(); }
+    };
+    document.addEventListener('keydown', keys);
+    let x0 = null;
+    $('sheet').ontouchstart = (ev) => { x0 = ev.touches[0].clientX; };
+    $('sheet').ontouchend = (ev) => {
+      if (x0 == null || $('sheet').dataset.kind !== 'result') return;
+      const dx = ev.changedTouches[0].clientX - x0; x0 = null;
+      if (dx < -50 && at < slides.length - 1) { at++; draw(); } else if (dx > 50 && at) { at--; draw(); }
+    };
+    draw();
   }
 
   function memLine(v) {
