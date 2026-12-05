@@ -41,22 +41,32 @@ screen (header button), saved as `hp.learn` (`LEARN`, defaults in `LEARN_DEFAULT
 the game rules, so changing it never restarts the game. All of it is in the solo controller.
 
 - **Coach** (`coach`: strict / big / off). Right after each of Ken's choices it says if it wasn't
-  the best: what was better, why, what it cost, and whether partner or the others would notice
-  (`coachNotice`). Card plays: every distinct legal card is played out over 80 sampled deals of
-  the unseen cards (`HP.compareCards`), scored as tricks + 4 x chance of making the bid (or
-  setting it on defence); flagged when the best beats his card by 0.15 (strict) or 0.6 (big).
-  Checks take about 0.1 s. A suspected mistake is played out again on 160 fresh deals before it
-  is shown. A card that can't win the trick is compared only as the lowest card of its suit
-  (holding a higher card is never worse; the rollout's simple players can make it look worse, which
-  once told Ken to throw Q♥ instead of J♥); throwing a higher one is a small strict-mode note.
-  The card-play Tip uses the same cached play-out (`judgeCards`, `playTip`), so Tip and coach
-  never disagree, and playing the tip's card is never flagged. While the check runs nothing
-  shows (no red frame until there is a verdict). Bids, trump calls and discards are compared with the tip. The game
-  pauses until "Got it" (or moves on after 9 s with `coachWait: 'auto'`). The "would anyone
-  notice" lines come from simple cases: beating your partner's winning card (everyone sees),
-  leading a suit an opponent has shown out of (everyone saw), wasting a high card or using a
-  bigger winner than needed (nobody can tell until you later play a lower card), discards
-  (nobody sees). It's an estimate using the Normal computer's play, not a solved game: say so.
+  the best, and why. Card plays: every distinct legal card is played out over 80 sampled deals of
+  the unseen cards (`HP.compareCards`), scored as tricks + 4 x chance of making the bid (or setting
+  it on defence); a mistake when the best beats his card by 0.15 (strict shows it; big shows only
+  gaps of 0.6 and up). A suspected mistake is played out again on 160 more deals first. The deals
+  are seeded from the position (`HP.posSeed`), so the same position always gets the same verdict.
+  A card that can't win the trick is compared only as the lowest card of its suit; throwing a
+  higher one is a "small thing" note.
+  **The why, not percentages** (decided 2026-12-04): each note names a principle (`PRINCIPLES`, about
+  15 rules of thumb such as "Pull trump when your side has the bid", "Can't win the trick? Play your
+  lowest", "Don't beat your partner's winning card"), chosen by `principleFor()` from the two cards
+  and the position, with the facts from this hand that make it apply (who showed out and when, what
+  is still out, who was winning). Then the story from `HP.story`: the same deals played both ways,
+  and the trick where the two lines usually part ("after J♣, Amos takes this trick with A♦; after
+  Q♥, you take it"), plus how often that swing changes the bid's outcome. When no principle fits,
+  the story is the explanation. The numbers are folded under "Show the numbers".
+  Tip for card plays uses the same cached play-out (`judgeCards`, `playTip`), so Tip and coach never
+  disagree, and its reason is the principle. While the check runs nothing shows. Bids, trump calls
+  and discards are compared with the tip. "Would anyone notice?" (`coachNotice`) covers simple
+  cases only. It's an estimate using the Normal computer's play, not a solved game.
+- **Recap after every hand** (Ken asked for it always on): the result screen is slide 1 of a deck;
+  then one slide per choice that wasn't the best, oldest first, each showing the board at that
+  moment (trick so far with seats, his hand with the played card in red and the better one in gold,
+  trick number, trump, contract, tricks so far) and the same why as the coach note; last, "What to
+  work on", a tally by principle for the hand and the game (`g.tally`). Every choice is judged even
+  with the coach off (`e.verdict` in `g.log`). Back/Next, arrow keys or swipe; "Deal next hand" is
+  on every slide.
 - **Bid practice** (`bidGuess`). On a bid, Tip asks for Ken's bid first, then shows the tip with
   `HP.bidBreakdown`: each suit's average team tricks, the chance of making each bid, and what the
   cards are worth (fitted values).
@@ -93,7 +103,7 @@ decision is the play-out.
   and when each player showed out (`voidAt`).
 - **Help** opens with the counting tricks, then the rules. Bars don't get buried in the kitty
   (nobody discards one); they go unplayed only in a hoss sit-out hand or a set-aside kitty.
-- The results screen shows the coach tally, the bid guess and the keep-count score, and the
+- The results screen also shows the coach tally, the bid guess and the keep-count score, and the
   last-10-hands rate (`hp.memstats`).
 
 ## Wide screens
@@ -103,17 +113,6 @@ switches to a two-column layout: table on the left, tools, coach and buttons on 
 hand across the bottom, all larger. A second step at 1400 x 940 (a 1080p TV) scales up again.
 Phones in landscape are too short and keep the phone layout. The right column is the `.side`
 wrapper, which is `display: contents` on phones so it changes nothing there.
-
-## Hand review
-
-At the end of each hand, "Review my hand" lists the choices where you differed from the tip
-(which plays like the Normal computer). The solo controller records each of your decisions with
-the tutor's pick (`g.log`; card plays keep a snapshot of the game). For card plays,
-`HP.compareCards` plays both cards against 60 sampled deals of the unseen cards and the review
-lists the play only if the tutor's card did clearly better: at least 0.25 tricks, or 8 points
-better odds of making the bid (or setting the other team). Bids, trump and discards show the
-tip's reasoning with no score. When the coach already played out a card, the review reuses
-that.
 
 ## Testing
 
