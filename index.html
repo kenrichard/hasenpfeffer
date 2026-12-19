@@ -154,7 +154,6 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
 .hand .card.dim { opacity: .4; }
 .hand .card.sugg { box-shadow: 0 0 0 3px var(--gold), var(--shadow); }
 .hand .card.sel { transform: translateY(-6px); box-shadow: 0 0 0 3px var(--red), var(--shadow); }
-.legend { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 .handhead { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
 
 .overlay { position: fixed; inset: 0; background: rgba(8, 16, 26, .55); display: flex; align-items: flex-end; justify-content: center; z-index: 20; padding: 12px max(12px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); }
@@ -212,10 +211,10 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   body { font-size: 18px; }
   .wrap#app { max-width: 1600px; display: grid; column-gap: 28px; row-gap: 10px; padding-block: 12px 16px;
     grid-template-columns: minmax(0, 1.4fr) minmax(340px, 1fr);
-    grid-template-areas: "head head" "score side" "contract side" "table side" "hhead hhead" "hand hand" "legend legend";
+    grid-template-areas: "head head" "score side" "contract side" "table side" "hhead hhead" "hand hand";
     grid-template-rows: auto auto auto 1fr auto auto auto; }
   #app > header { grid-area: head; } #app > .score { grid-area: score; } #app > .contract { grid-area: contract; font-size: 17px; }
-  #app > .table { grid-area: table; } #app > .handhead { grid-area: hhead; } #app > .hand { grid-area: hand; } #app > .legend { grid-area: legend; }
+  #app > .table { grid-area: table; } #app > .handhead { grid-area: hhead; } #app > .hand { grid-area: hand; }
   .side { grid-area: side; display: flex; flex-direction: column; gap: 12px; align-self: start; }
   header h1 { font-size: 34px; }
   .tbtn { font-size: 16px; padding: 8px 16px; }
@@ -282,7 +281,6 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   </div>
   <div class="handhead"><span id="handLbl">Your hand</span><span id="handCount"></span></div>
   <div class="hand" id="hand"></div>
-  <p class="legend" id="bowerNote" hidden></p>
 </div>
 
 <div class="overlay" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -1675,16 +1673,22 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     const el = document.createElement(opts.button ? 'button' : 'div');
     el.className = 'card' + (isRed(c.s) ? ' red' : '');
     el.innerHTML = `<span class="r">${c.r}</span><span class="p">${HP.SYM[c.s]}</span><span class="big">${HP.SYM[c.s]}</span>`;
-    el.setAttribute('aria-label', `${c.r} of ${HP.NAME[c.s]}${opts.tag === 'Right' || opts.tag === 'Left' ? ', ' + opts.tag.toLowerCase() + ' bar' : ''}`);
+    el.setAttribute('aria-label', `${c.r} of ${HP.NAME[c.s]}`);
     el.dataset.id = c.id;
-    if (opts.tag) { const t = document.createElement('span'); t.className = 'tag' + (opts.tagClass ? ' ' + opts.tagClass : ''); t.textContent = opts.tag; el.appendChild(t); }
+    if (opts.tag) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = opts.tag; el.appendChild(t); }
     return el;
   }
-  function bowerTag(c, v) {
-    if (!v.trump || c.r !== 'J') return null;
-    if (c.s === v.trump) return 'Right';
-    if (c.s === HP.MATE[v.trump]) return 'Left';
-    return null;
+  // why a card can't be played now, or null when it can
+  const playKey = (v) => v.handNo + ':' + v.trickNo;
+  function wrongPlay(v, c) {
+    if (HP.legal(v, ME).some((x) => x.id === c.id)) return null;
+    const led = HP.ledSuit(v), first = v.trick[0].card, su = HP.NAME[led].toLowerCase();
+    const left = (x) => x.r === 'J' && x.s === HP.MATE[v.trump];
+    const why = [left(first) ? `${HP.label(first)} was led. It's the left bar, so trump (${su}) was led.` : `${HP.NAME[led]} ${led === v.trump ? '(trump) ' : ''}were led.`];
+    if (left(c)) why.push(`${HP.label(c)} is the left bar, so it counts as trump, not ${HP.NAME[c.s].toLowerCase()}.`);
+    const must = v.hands[ME].filter((x) => HP.effSuit(x, v.trump) === led);
+    why.push(must.every(left) ? `You still have the left bar (${HP.label(must[0])}), which counts as ${su}, so you have to play it.` : `You still have ${su}, so you have to follow.`);
+    return `<span class="qlbl miss">Can't play ${HP.label(c)}</span> ${why.join(' ')}`;
   }
   function nm(v, p) { return p === ME ? 'You' : esc(v.names[p]); }
   const act = (a) => UI.ctrl.act(a);
@@ -1748,7 +1752,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     const pos = ['t-s', 't-w', 't-n', 't-e'];
     const win = v.phase === 'trickDone' && v.lastTrick ? v.lastTrick.winner : null;
     (v.trick || []).forEach((t) => {
-      const el = cardEl(t.card, { tag: bowerTag(t.card, v), tagClass: 'bow' });
+      const el = cardEl(t.card);
       el.classList.add(pos[t.seat]);
       if (t.seat === win) el.classList.add('win');
       tr.appendChild(el);
@@ -1823,10 +1827,8 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
         if (v.turn === ME) {
           const led = HP.ledSuit(v);
           if (!led) msg = v.trickNo === 0 ? 'You lead the first trick.' : 'Your lead.';
-          else {
-            const can = v.hands[ME].some((c) => HP.effSuit(c, v.trump) === led);
-            msg = can ? `Your play. Follow ${HP.NAME[led].toLowerCase()}.` : `Your play. You're out of ${HP.NAME[led].toLowerCase()}, so you can trump or throw off anything.`;
-          }
+          else msg = `Your play. ${nm(v, v.trick[0].seat)} led ${HP.label(v.trick[0].card)}.`;
+          if (UI.warn && UI.warn.at === playKey(v)) msg = UI.warn.text;
         } else msg = v.note && v.trickNo === 0 && !v.trick.length ? v.note : `${nm(v, v.turn)} to play…`;
         break;
       case 'trickDone': {
@@ -1905,35 +1907,34 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   function renderHand(v) {
     const hand = $('hand');
     hand.innerHTML = '';
-    const cards = v.hands[ME];
+    // by printed suit, jacks last: the order never gives away which jacks are bars
+    const cards = HP.sortHand(v.hands[ME], null);
     const sitting = v.sitOut === ME && v.phase !== 'give';
     $('handLbl').textContent = sitting ? 'Your hand (sitting out this one)' : 'Your hand';
     $('handCount').textContent = cards.length + ' cards';
-    const bn = $('bowerNote');
-    if (bn) {
-      const has = v.trump && cards.some((c) => bowerTag(c, v));
-      bn.hidden = !has;
-      if (has) { const L = HP.MATE[v.trump]; bn.textContent = `Gold tags are bars. Right: jack of ${HP.NAME[v.trump].toLowerCase()}, the top card. Left: jack of ${HP.NAME[L].toLowerCase()}, second highest, and it counts as a trump.`; }
-    }
-    const legal = v.phase === 'play' && v.turn === ME && !v.quiz && !v.coach ? HP.legal(v, ME) : null;
-    const legalIds = legal ? legal.map((c) => c.id) : null;
+    // every card can be tapped; one that doesn't follow suit is refused with the reason (wrongPlay)
+    const playing = v.phase === 'play' && v.turn === ME && !v.quiz && !v.coach;
     const selecting = !v.quiz && !v.coach && ((v.phase === 'discard' && v.bidder === ME) || (v.phase === 'give' && v.sitOut === ME));
     const need = v.phase === 'discard' ? cards.length - v.d.hand : Math.min(v.d.swap, cards.length);
     const sugg = v.hint && v.hint.ids ? v.hint.ids : [];
     cards.forEach((c) => {
-      let tag = bowerTag(c, v), tagClass = tag ? 'bow' : '';
+      let tag = null;
       if (v.phase === 'discard' && v.bidder === ME) {
-        if (v.fromKitty.indexOf(c.id) >= 0) { tag = 'Kitty'; tagClass = ''; }
-        if (v.received.indexOf(c.id) >= 0) { tag = 'Passed'; tagClass = ''; }
+        if (v.fromKitty.indexOf(c.id) >= 0) tag = 'Kitty';
+        if (v.received.indexOf(c.id) >= 0) tag = 'Passed';
       }
-      const interactive = (legalIds && legalIds.indexOf(c.id) >= 0) || selecting;
-      const el = cardEl(c, { button: interactive, tag, tagClass });
-      if ((legalIds && legalIds.indexOf(c.id) < 0) || sitting) el.classList.add('dim');
+      const interactive = playing || selecting;
+      const el = cardEl(c, { button: interactive, tag });
+      if (sitting) el.classList.add('dim');
       if (sugg.indexOf(c.id) >= 0) el.classList.add('sugg');
       if (UI.sel.indexOf(c.id) >= 0) el.classList.add('sel');
       if (interactive) {
         el.onclick = () => {
-          if (legalIds) { act({ type: 'play', id: c.id }); return; }
+          if (playing) {
+            const no = wrongPlay(v, c);
+            if (no) { UI.warn = { at: playKey(v), text: no }; render(UI.v); } else act({ type: 'play', id: c.id });
+            return;
+          }
           const i = UI.sel.indexOf(c.id);
           if (i >= 0) UI.sel.splice(i, 1); else if (UI.sel.length < need) UI.sel.push(c.id);
           render(UI.v);
@@ -2099,13 +2100,13 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
         <li>Other suits: ace, king, queen, jack.</li>
         <li>There are four of every card. When copies of the same card land on the same trick, the one played first wins.</li>
       </ul>
-      <h3>The bars (the Right and Left tags)</h3>
+      <h3>The bars</h3>
       <ul>
         <li><b>Right bar:</b> the jack of the trump suit. It's the highest card in the game.</li>
         <li><b>Left bar:</b> the other jack of the same color. If hearts are trump, it's the jack of diamonds. It ranks second, right under the right bar.</li>
         <li>The left bar stops belonging to its printed suit and counts as a trump. Play it when trump is led, and don't use it to follow its printed suit.</li>
         <li>With four decks there are four right bars and four left bars. If copies of the same bar land on the same trick, the one played first wins.</li>
-        <li>Once trump is called, the game marks these jacks with a gold Right or Left tag.</li>
+        <li>The game doesn't mark the bars or the suit to follow: watch for them yourself. If you tap a card you can't play, it tells you why.</li>
         <li>In regular euchre the bars are called bowers.</li>
       </ul>
       <h3>Play</h3>

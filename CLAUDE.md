@@ -34,6 +34,15 @@ If you change bidding or play, run `node tools/sim.cjs` and check that games fin
 The family calls the bowers **bars** (right bar, left bar). Use "bar" in everything the player
 sees.
 
+## No giveaways at the table
+
+Ken asked (2026-12-19) to have to think for himself: during play the cards that follow suit aren't
+highlighted, the others aren't dimmed, and bars aren't labeled in the hand or on the table. The
+status line says who led which card, not the suit to follow. The hand is sorted by printed suit, so
+the left bar isn't sitting with the trumps. Tapping a card that doesn't follow suit is refused with
+the reason (`wrongPlay`), naming the left bar when that's the catch. Tip, Tutorial, coach notes and
+the recap still name the bars. Don't add hints back to the hand or table.
+
 ## Learning features
 
 Ken uses the game to get better. Everything about how the game helps him lives in the **Learn**
