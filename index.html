@@ -555,7 +555,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   // Measured over tens of thousands of hands played both ways (see CLAUDE.md). Change a rule here
   // and in the player below together, then run tools/match.cjs.
   const THUMB = {
-    count: { t: 'Count your hand and bid the count', how: 'Start at 6 for your partner and the kitty. Add 1 for each right bar, ½ for every other trump (left bars too), and ½ if you have aces in two or more other suits. Round down. The suit that counts highest is your trump.', w: 'Nothing beats a right bar, so it is a whole trick. Every other trump has cards above it and wins about every other time.' },
+    count: { t: 'Count your hand and bid the count', how: 'Start at 6 for your partner and the kitty. Add 1 for each right bar, ½ for every other trump (left bars too), and ½ if you have aces in two or more other suits. Round down. The suit that counts highest is your trump. If two tie, take the one with more trumps.', w: 'Nothing beats a right bar, so it is a whole trick. Every other trump has cards above it and wins about every other time.' },
     whole: { t: 'Bid your whole count, even over your partner', w: 'You only get one turn to bid. The hand with the most trump should be the one that calls trump, takes the kitty and leads first.' },
     last: { t: 'Bidding last? Go just one over', w: 'Nobody can bid after you, and you score the tricks you take, not the number you said. A bigger number only makes it easier to go in the hole.' },
     dealer: { t: 'Everyone passed and you deal? Pass too', w: 'You still call trump, take the kitty and lead. You just need 8 tricks instead of 9.' },
@@ -621,7 +621,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     return { suit, right, trumps: tr.length, total, line: `${NAME[suit]} ${SYM[suit]}: ${parts.join(' + ')} = ${half(total)}` };
   }
   function handCounts(hand) {
-    return SUITS.map((su) => handCount(hand, su)).sort((a, b) => b.total - a.total || b.right - a.right || b.trumps - a.trumps);
+    return SUITS.map((su) => handCount(hand, su)).sort((a, b) => b.total - a.total || b.trumps - a.trumps || b.right - a.right);
   }
 
   function aiBid(g, seat) {
@@ -642,8 +642,9 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   }
 
   function aiTrump(g, seat) {
-    const counts = handCounts(g.hands[seat]);
-    return { suit: counts[0].suit, rule: 'count', reason: `Call the suit that counts highest. ${counts[0].line}.`, lines: counts.slice(1).map((c) => c.line) };
+    const counts = handCounts(g.hands[seat]), [a, b] = counts;
+    const tie = a.total === b.total && a.trumps > b.trumps ? ` ${NAME[b.suit]} ties, but you have ${a.trumps} trumps in ${NAME[a.suit].toLowerCase()} and only ${b.trumps} in ${NAME[b.suit].toLowerCase()}. More trumps means you still have some left when the others run out.` : '';
+    return { suit: a.suit, rule: 'count', reason: `Call the suit that counts highest. ${a.line}.${tie}`, lines: counts.slice(1).map((c) => c.line) };
   }
 
   function aiDiscard(g, seat) {

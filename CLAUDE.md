@@ -78,6 +78,7 @@ Measured 2026-12-19 on tens of thousands of deals, each played both ways with th
   down. It beat the earlier 60-deal simulation by about 0.2, so the simulation was removed. Lefts as a
   whole trick: -0.5. Bidding the whole count over partner instead of holding back: +0.3. Bidding only
   one over when not last: -0.8. Last to bid, one over is enough: you score tricks taken.
+  Two suits tie: take the one with more trumps, not more right bars (+0.7 on tied hands).
 - **Lead order**: aces in unled suits, bars nothing can beat, other aces, then a low trump (4+ trumps)
   or a low side card. Fresh aces and bars are about equal for first place; putting *all* aces before
   bars costs 0.2. Never leading a low trump costs 0.3 to 0.6; leading trump once they're out, 0.3 to 0.6.
