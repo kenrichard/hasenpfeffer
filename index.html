@@ -359,7 +359,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   }
 
   function sortHand(hand, trump) {
-    const order = trump ? [trump].concat(trump === 'S' || trump === 'C' ? ['H', 'C', 'D', 'S'] : ['S', 'H', 'C', 'D']).filter((x, i, a) => a.indexOf(x) === i) : ['S', 'H', 'C', 'D'];
+    const order = trump ? (trump === 'S' || trump === 'C' ? [trump, 'H', MATE[trump], 'D'] : [trump, 'S', MATE[trump], 'C']) : ['S', 'H', 'C', 'D'];
     return hand.slice().sort((a, b) => {
       const sa = order.indexOf(effSuit(a, trump)), sb = order.indexOf(effSuit(b, trump));
       if (sa !== sb) return sa - sb;
@@ -1653,8 +1653,8 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
   function renderHand(v) {
     const hand = $('hand');
     hand.innerHTML = '';
-    // by printed suit, jacks last: the order never gives away which jacks are bars
-    const cards = HP.sortHand(v.hands[ME], null);
+    // once trump is called: trumps first, right bars then left bars in front, the way Ken holds them
+    const cards = HP.sortHand(v.hands[ME], v.trump);
     const sitting = v.sitOut === ME && v.phase !== 'give';
     $('handLbl').textContent = sitting ? 'Your hand (sitting out this one)' : 'Your hand';
     $('handCount').textContent = cards.length + ' cards';
