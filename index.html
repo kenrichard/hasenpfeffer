@@ -131,6 +131,12 @@ ul.thumbs { list-style: none; padding-left: 4px; }
 .sheet h2.sub { margin-top: 10px; }
 .tools .tbtn { min-height: 36px; padding: 6px 16px; font-size: 14px; }
 .toolnote { font-size: 12px; color: var(--muted); }
+.ctab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ctab th, .ctab td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: center; }
+.ctab th:first-child { text-align: left; }
+.ctab tr:first-child th { font-size: 13px; color: var(--muted); font-weight: 600; }
+.ctab td { font-size: 20px; font-weight: 700; }
+.ctab td.out { font-family: var(--f-display); font-size: 26px; }
 .cnt { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
 .cnt .big { font-family: var(--f-display); font-size: 28px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .cnt .row1 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -1128,16 +1134,18 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       counting = true;
       // count what you're practicing: questions or call-outs
       const want = (k) => askKinds().indexOf(k) >= 0 || (k === 'right' ? L().callRight : k === 'left' ? L().callLeft : k === 'trumps' ? L().callTrumps : L().callVoids);
-      let kinds = ['right', 'left', 'trumps'].filter((k) => want(k));
-      if (!kinds.length) kinds = ['right', 'left'];
-      const res = kinds.map((k) => { const q = countQ(k); return { kind: k, word: q.word, out: q.answer, trail: q.trail }; });
+      // one small table, no scrolling: for each kind, how many you hold, how many were played, how many are still out
+      const res = ['right', 'left', 'trumps'].map((k) => {
+        const test = k === 'right' ? isRight : k === 'left' ? isLeft : isTr, q = countQ(k);
+        const held = g.hands[ME].filter(test).length + (g.bidder === ME && g.discards ? g.discards.filter(test).length : 0);
+        return { kind: k, word: q.word, held, played: g.played.filter(test).length, out: q.answer };
+      });
       if (want('void')) {
-        const seats = [1, 2, 3].filter((p) => p !== g.sitOut);
-        const lines = [];
-        seats.forEach((p) => HP.SUITS.forEach((su) => { if (su !== g.trump && g.voids[p][su]) lines.push(`${who(p)} is out of ${HP.NAME[su].toLowerCase()} ${HP.SYM[su]}`); }));
-        res.push({ kind: 'void', word: 'out of a suit', lines: lines.length ? lines : ['Nobody has shown out of a side suit yet.'] });
+        const seats = [1, 2, 3].filter((p) => p !== g.sitOut), lines = [];
+        seats.forEach((p) => HP.SUITS.forEach((su) => { if (su !== g.trump && g.voids[p][su]) lines.push(`${who(p)}: ${HP.SYM[su]}`); }));
+        res.voids = lines.length ? lines.join(' · ') : 'Nobody yet';
       }
-      if (kinds.indexOf('right') >= 0 && kinds.indexOf('left') >= 0) res.pair = barsPair();
+      res.pair = barsPair();
       publish();
       return res;
     };
@@ -1953,11 +1961,11 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
     if (!UI.ctrl.counts) return;
     const res = UI.ctrl.counts();
     if (!res) return;
-    const blocks = res.map((r) => r.kind === 'void'
-      ? `<div class="cnt"><div class="ttl">Who's out of a suit</div><ul>${r.lines.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`
-      : `<div class="cnt"><div class="row1"><span class="ttl">${r.word[0].toUpperCase() + r.word.slice(1)} still out</span><span class="big">${r.out}</span></div><ul>${r.trail.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('');
-    const pair = res.pair ? `<p class="pair">Bars: ${res.pair.text} <small>say “${res.pair.say}”, rights then lefts</small></p>` : '';
-    openSheet(`<h2>Count</h2>${pair}${blocks}<p class="note">Count down: start at the total, take off yours, then one for each that falls. Saying the number under your breath helps it stick.</p><div class="row"><button class="abtn" id="bCountHelp">Counting tricks</button><button class="abtn primary" id="bCountClose">Back to the game</button></div>`, 'count');
+    const row = (r) => `<tr><th>${r.kind === 'trumps' ? 'All trumps' : r.word[0].toUpperCase() + r.word.slice(1)}</th><td>${r.held}</td><td>${r.played}</td><td class="out">${r.out}</td></tr>`;
+    openSheet(`<h2>Count</h2><p class="pair">Bars out: ${res.pair.text} <small>say “${res.pair.say}”</small></p>
+      <table class="ctab"><tr><th></th><th>You hold</th><th>Played</th><th>Still out</th></tr>${res.map(row).join('')}</table>
+      ${res.voids ? `<p class="note">Out of a suit: ${esc(res.voids)}</p>` : ''}
+      <div class="row"><button class="abtn primary" id="bCountClose">Back to the game</button><button class="abtn" id="bCountHelp">Counting tricks</button></div>`, 'count');
     $('bCountClose').onclick = closeSheet;
     $('bCountHelp').onclick = () => { closeSheet(); openHelp(); };
   };
