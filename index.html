@@ -1508,11 +1508,10 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       tr.appendChild(el);
     });
 
-    renderStatus(v);
-    renderHand(v);
+    try { renderStatus(v); renderHand(v); } catch (e) { console.error(e); } // the score sheet below must still open
     if (v.phase === 'handOver' || v.phase === 'gameOver') {
       const key = v.handNo + ':' + v.phase;
-      if (UI.shownResult !== key) { UI.shownResult = key; showResult(v); }
+      if (UI.shownResult !== key) { UI.shownResult = key; try { showResult(v); } catch (e) { console.error(e); } }
     } else if (UI.shownResult && !$('ov').hidden && blocking()) { UI.shownResult = null; closeSheet(); }
   }
 
@@ -1586,7 +1585,11 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
         msg = `${w.winner === ME ? 'You take' : nm(v, w.winner) + ' takes'} the trick with ${HP.label(w.card)}. Tap the table to go on.`;
         break;
       }
-      case 'handOver': case 'gameOver': msg = 'Hand over.'; break;
+      case 'handOver': case 'gameOver':
+        msg = 'Hand over.';
+        // the score sheet opens by itself; this brings it back if it was closed or failed to open
+        button(v.phase === 'gameOver' ? 'See the final score' : 'See the score', 'primary', () => { UI.shownResult = v.handNo + ':' + v.phase; showResult(v); });
+        break;
     }
     $('msg').innerHTML = msg;
     const hint = $('hint');
@@ -1744,7 +1747,11 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       : (r.made ? `${ours ? 'Your team' : 'They'} needed ${r.contract} and took ${took}.` : `${ours ? 'Your team' : 'They'} needed ${r.contract} but took only ${took}, so ${ours ? 'you go' : 'they go'} in the hole ${r.contract}.`);
     const over = v.phase === 'gameOver';
     const head = over ? (v.winner === 0 ? 'You win the game' : `${esc(v.names[1])} and ${esc(v.names[3])} win the game`) : (r.made ? (ours ? 'Made it' : 'They made it') : (ours ? 'Set' : 'They were set'));
-    const rc = UI.ctrl.recap ? UI.ctrl.recap() : { items: [], checked: 0, hand: {}, game: {}, names: v.names };
+    let rc = { items: [], checked: 0, hand: {}, game: {}, names: v.names };
+    try { if (UI.ctrl.recap) rc = UI.ctrl.recap(); } catch (e) { console.error(e); }
+    // a recap slide that can't be built is left out, so the score and Deal next hand always show
+    const built = rc.items.map((e) => { try { return slideHtml(e, 1, 1, rc.names); } catch (err) { console.error(err); return null; } });
+    rc.items = rc.items.filter((e, i) => built[i]);
     const n = rc.items.length;
     const recapLine = !rc.checked ? '' : n ? `<p class="recapline"><b>Recap:</b> ${n} choice${n === 1 ? '' : 's'} of ${rc.checked} could have been better. Step through ${n === 1 ? 'it' : 'them'} with Next.</p>` : `<p class="recapline"><b>Recap:</b> all ${rc.checked} of your choices this hand were the best ones. Clean hand.</p>`;
     const summary = `
@@ -1759,7 +1766,7 @@ button.card { text-align: left; font: inherit; font-weight: 700; }
       ${over && v.scores[0] >= v.d.target && v.scores[1] >= v.d.target ? '<p>Both teams reached the target on the same hand, so the bidding team wins.</p>' : ''}
       ${recapLine}${memLine(v)}`;
     const slides = [summary].concat(rc.items.map((e, i) => slideHtml(e, i + 1, n, rc.names)));
-    if (n) slides.push(`<h2>What to work on</h2>${tallyHtml(rc.hand, 'This hand')}${tallyHtml(rc.game, 'This game so far')}<p class="note">All of these are on the cheat sheet, at the top of the screen.</p>`);
+    if (n) try { slides.push(`<h2>What to work on</h2>${tallyHtml(rc.hand, 'This hand')}${tallyHtml(rc.game, 'This game so far')}<p class="note">All of these are on the cheat sheet, at the top of the screen.</p>`); } catch (e) { console.error(e); }
     let at = 0;
     const draw = () => {
       openSheet(`<div class="deck">${slides[at]}</div>
